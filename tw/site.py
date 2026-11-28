@@ -483,7 +483,8 @@ def page(title: str, body: str) -> str:
         f'<a href="/method/">Sources and method</a> · '
         f'<a href="{REG_NUMBERS_PATH}">Registration numbers</a> · '
         '<a href="/privacy/">Privacy and contact</a></p>\n'
-        '<p><a href="https://watch.grokforum.site/">Part of the Watch network — watch.grokforum.site</a></p></footer>\n'
+        '<p><a href="https://watch.grokforum.site/">Part of the Watch network — watch.grokforum.site</a></p>\n'
+        f'<p>E&amp;OE. Findings are subject to the source data. <a href="/method/">Our methodology is published</a>. Report errors to <a href="mailto:{ROLE_EMAIL}">{ROLE_EMAIL}</a>; confirmed errors will be retracted.</p></footer>\n'
         "</body>\n</html>\n"
     )
 

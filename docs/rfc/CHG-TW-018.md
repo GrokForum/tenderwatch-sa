@@ -9,8 +9,8 @@
 | Rollback reference | `45646078782f5bb3d662de9e8fe03186c601265b`. Revert the merge; no reset, no force push. |
 | Author | the author bot |
 | Reviewers | Reviewer A and the critic |
-| Basis | Owner GO of 28 Nov 2026 (t812u, relayed by the project lead): build the Watch-network footer link on a local branch only. No push or PR until a separate owner GO names the head. `publish_enabled` stays false. Spec: the umbrella draft RFC-WATCH-BACKLINK (footer link from every watcher site to https://watch.grokforum.site/). |
-| Status | Local DEV branch only. No push or PR is authorised by t812u. |
+| Basis | Owner GO of 28 Nov 2026 (t812u, relayed by the project lead): "build the Watch-network footer link on a local branch only. No push or PR until a separate owner GO names the head." `publish_enabled` stays false. Spec: the umbrella draft RFC-WATCH-BACKLINK (footer link from every watcher site to https://watch.grokforum.site/). Current state is recorded under Status. |
+| Status | Open as draft [PR #27](https://github.com/GrokForum/tenderwatch-sa/pull/27). Merge and publish stay gated on the owner's GO on the exact head. `publish_enabled` stays false. |
 
 ## 1. Goal
 
@@ -53,4 +53,4 @@ No private person's personal information, no named firms, and no identity number
 * Indexing policy, robots, DRAFT banner copy, CSP, CNAME, DNS, Pages settings, and `publish_enabled`.
 * Turning publishing on, or copying a build to the site repository, needs a later change and a GO on that head.
 
-Result: SUCCEEDED in DEV (local branch only; awaiting a later owner GO before any push or PR).
+Result: SUCCEEDED in DEV and TEST. Open as draft PR #27. Merge and publish stay gated on the owner's GO on the exact head. `publish_enabled` stays false.

@@ -182,6 +182,12 @@ def test_every_page_has_draft_noindex_privacy_csp(tmp_path: Path):
         assert 'href="https://watch.grokforum.site/"' in t, p
         assert "Part of the Watch network — watch.grokforum.site" in t, p
         assert 'href="https://watch.grokforum.site/?"' not in t, p
+        assert "E&amp;OE." in t, p
+        assert "Findings are subject to the source data." in t, p
+        assert 'href="/method/">Our methodology is published</a>' in t, p
+        assert 'href="mailto:privacy@grokforum.site"' in t, p
+        assert "privacy@grokforum.site" in t, p
+        assert "confirmed errors will be retracted" in t, p
     assert (tmp_path / "robots.txt").read_text() == "User-agent: *\nDisallow: /\n"
     priv = (tmp_path / "privacy" / "index.html").read_text(encoding="utf-8")
     assert "mailto:privacy@grokforum.site" in priv and "GrokForum" in priv

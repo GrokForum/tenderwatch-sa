@@ -1,10 +1,10 @@
-# CHG-TW-017 — GoatCounter no-JS traffic pixel and visits counter (DEV)
+# CHG-TW-017 — GoatCounter no-JS traffic pixel and official no-JS SVG badge (DEV)
 
 **Status:** DRAFT — not implemented, not reviewed, not merged, not deployed.
 **Environment:** DEV — branch `rfc/CHG-TW-017`. This RFC is for later DEV work. Placing the pixel or the visible counter on the live site (tenderwatch.grokforum.site) is PROD and will need CAB plus a quoted owner GO later. This RFC does not write a CAB and does not ask the owner for a GO.
 **Pre-change SHA (rollback base):** `ed5d59a0c412d31f9cbdc9ead3076af7dcd9942e` (`main` of GrokForum/tenderwatch-sa as of 29 Nov 2026, Africa/Johannesburg; CHG-TW-019 E&OE / corrections notice, squash of PR #28).
 **Publish-target SHA (GrokForum/tenderwatch-site `main`, unchanged by this RFC):** `58e680027003db99de01e689308773ad6fba0251`.
-**Date:** 24 Nov 2026 (Africa/Johannesburg); refreshed 29 Nov 2026.
+**Date:** 24 Nov 2026 (Africa/Johannesburg); refreshed 29 Nov 2026, and again later the same day (t873).
 **Repo:** https://github.com/GrokForum/tenderwatch-sa (PRIVATE, generator). Live host (unchanged by this RFC): https://tenderwatch.grokforum.site/  (published from GrokForum/tenderwatch-site).
 
 **Why 017 is kept:** 015 and 016 are on `main` / remote branches; 018 (watch back-link) and 019 (E&OE, now on `main`) are also taken. **CHG-TW-017** was not found on `main` or remote branches and remains the free gap used by this draft.
@@ -15,9 +15,11 @@ The live site is **DRAFT, not indexed** (`noindex, nofollow` and `robots.txt` `D
 
 **Revised 29 Nov 2026 (Africa/Johannesburg), local only, not pushed:** rebased onto current `main` `ed5d59a0`; confirmed 017 is still free; recorded that the account is verified and was tested (test path `/cavus-test`, to be purged before go-live); pixel and visible counter go on the **index page only**, with path `p=/tenderwatch/`; visible line is `visits nnn` from the public counter (t870u, t871u). This is not a CAB and not a live-pixel GO. DEV builds must not point at the production GoatCounter site until that is explicitly agreed. Reviews, CAB and a quoted PROD GO are still required before any live pixel or visible counter. Turning on "Allow adding visitor counts on your website" is an owner GO step at go-live.
 
+**Revised 29 Nov 2026, later the same day (Africa/Johannesburg), local only, not pushed (t873; Janus and Reviewer A follow-up):** the visible counter is GoatCounter's official no-JS `.svg` badge via a plain `<img>`, with GoatCounter's own wording ("Views for this page"); t871u's `visits nnn` line and any JSON fetch are dropped. "No JavaScript is used" stays true. Exact CSP is `img-src` plus `https://grokforum.goatcounter.com` only (no `script-src`, `connect-src`, or `frame-src`). Purging `/cavus-test` is an owner GO step at go-live, like the public-counter setting. The privacy or method page must say the visible badge is fetched from GoatCounter on each home-page view. The badge must not be published until the public-counter setting is on (the image cannot hide a 403). Jekyll/Pages exposure is recorded below, and is fixed in this branch where a `_config.yml` exclude is the safe fix.
+
 ## Goal
 
-Add a cookie-free, JavaScript-free GoatCounter traffic pixel to the TenderWatch **home page only** (the register index), widen the shared CSP so the count image and the public counter image are allowed, show a discreet `visits nnn` line in or next to the footer on that same page, and update the privacy-page visitor sentence so it stays honest. Use the shared `grokforum` account and endpoint `https://grokforum.goatcounter.com/count`. No `count.js`.
+Add a cookie-free, JavaScript-free GoatCounter traffic pixel to the TenderWatch **home page only** (the register index), widen the shared CSP so `img-src` allows the count pixel and the official SVG badge, show that discreet official "Views for this page" badge in or next to the footer on that same page, and update the privacy-page visitor sentence so it stays honest (including that the visible badge is fetched from GoatCounter on each home-page view). Use the shared `grokforum` account and endpoint `https://grokforum.goatcounter.com/count`. No `count.js`, no JSON fetch, and no JavaScript. "No scripts" wording stays true.
 
 ## Official GoatCounter docs verified (24 Nov 2026, rechecked 29 Nov 2026)
 
@@ -41,17 +43,11 @@ Official no-JS tracker: a 1×1 GIF from `GET https://MYCODE.goatcounter.com/coun
 
 The `p` query is the page path and must be set in the HTML source (the official pixel page says this explicitly). This RFC sets one path per site, `p=/<site-slug>/`, so the six sites can be told apart in the single `grokforum` GoatCounter account (owner decision 29 Nov 2026, t870u). Optional documented query keys (`t` title, `r` referrer, `s` screen size, `q` campaign, `e` event, `b` bot flag, `rnd` cache buster) are **not** required: the sites send `Referrer-Policy: no-referrer`, and screen size would need script. The distinguishing site slug is in the path.
 
-If a Content-Security-Policy exists, official pixel docs require allowing the count image. This RFC also needs the public counter resource (see below), so `img-src` must allow the GoatCounter origin, not only the `/count` path, for example:
-
-```
-img-src 'self' https://grokforum.goatcounter.com
-```
-
-(CSP host/path syntax should follow official guidance for site code `grokforum`, widened enough for both `/count` and `/counter/…`.)
+If a Content-Security-Policy exists, it must allow both the count pixel and the official SVG badge as images from the GoatCounter origin. **Exact CSP rule:** add `https://grokforum.goatcounter.com` to `img-src` only. Do **not** add `script-src`, `connect-src`, or `frame-src` for GoatCounter. The full existing CSP string for this site, with that origin added to `img-src`, is given in Scope.
 
 ### Discrepancy with "image pixel, no script"
 
-Official getting-started documents a JavaScript snippet (`count.js` from `gc.zgo.at`) as the default integration, and shows the pixel inside `<noscript>` only as a fallback when the script is also present. Official docs also fully document a standalone no-JS image pixel and a no-JS visitor-counter image/HTML. This RFC follows the owner constraint: **no GoatCounter script, no `gc.zgo.at`, no `count.js`.** A tiny first-party fetch of the official JSON counter is allowed only as the fallback described below, and never loads `count.js`.
+Official getting-started documents a JavaScript snippet (`count.js` from `gc.zgo.at`) as the default integration, and shows the pixel inside `<noscript>` only as a fallback when the script is also present. Official docs also fully document a standalone no-JS image pixel and a no-JS visitor-counter SVG, PNG, or HTML widget. This RFC follows the owner decision of 29 Nov 2026 (t873): **no GoatCounter script, no `gc.zgo.at`, no `count.js`, no JSON fetch, and no JavaScript at all for this feature.** "No JavaScript is used" (or the site's equivalent wording) stays true.
 
 ### One account, several sites
 
@@ -59,7 +55,7 @@ One GoatCounter.com account covers all six watch sites, with the owner-named sit
 
 ### Account status (29 Nov 2026)
 
-The `grokforum` account exists, is verified, and was tested on 29 Nov 2026 (Africa/Johannesburg) with a test hit to path `/cavus-test`. That test path must be **purged from the GoatCounter site before go-live** so it does not pollute the public counts. This is not a CAB and not a GO to put the pixel or the visible counter on a live host. DEV builds must not point at the production GoatCounter site until that is explicitly agreed.
+The `grokforum` account exists, is verified, and was tested on 29 Nov 2026 (Africa/Johannesburg) with a test hit to path `/cavus-test`. Purging that test path from the GoatCounter site, so it does not pollute the public counts, is an **owner GO step at go-live**, like turning on "Allow adding visitor counts on your website". This RFC does not take that step. This is not a CAB and not a GO to put the pixel or the visible badge on a live host. DEV builds must not point at the production GoatCounter site until that is explicitly agreed.
 
 ### Free plan
 
@@ -79,26 +75,36 @@ From the official privacy policy:
 
 Account-side cookies (login / flash messages) apply only to people who sign in to GoatCounter.com, not to watch-site visitors.
 
-### Visible 'visits nnn' counter (owner decision 29 Nov 2026, t871u)
+### Visible official SVG badge (owner decision 29 Nov 2026, t873, which replaces the `visits nnn` wording in t871u)
 
-On the same main page only, show a discreet visible count as the plain text `visits nnn`: cumulative since this site's GoatCounter launch, with no date and no per-period figures, in international grouping (for example `visits 1,234`). Place it small and low-contrast, in the footer or next to it.
+On the same main page only, show GoatCounter's official no-JS counter **SVG badge**, with GoatCounter's own wording ("Views for this page"). Place it small and low-contrast, in the footer or next to it. `no_branding=1` and the documented `style=` query may be used to keep it discreet (official default size is 200×80, or 200×60 with `no_branding`). Do not pass `start` or `end` (those would make a per-period count).
 
-Official visitor-counter docs (https://www.goatcounter.com/help/visitor-counter, rechecked 29 Nov 2026):
+Use a plain `<img>` pointing at the `.svg` URL. Do **not** use the official HTML widget (typically an iframe, which would need `frame-src`), and do not use `.png` or `.json`. There is no JSON fetch and no JavaScript.
 
-- The setting **"Allow adding visitor counts on your website"** must be turned on in the GoatCounter site settings. It defaults to off, to prevent unintentional leaking of data. Turning that setting on is an **owner GO step at go-live**, not a step this RFC takes.
-- Direct URL: `https://grokforum.goatcounter.com/counter/[PATH].[EXT]` where `[PATH]` is the full path including the leading `/` (so a path `/watch/` is `/counter//watch/.svg` or `/counter/` + URL-encoded path), and `[EXT]` is `html`, `png`, `svg`, or `json`. The path must be **exactly** the same as the pixel `p=` value and as it later appears in the GoatCounter dashboard. A trailing-slash mismatch can 404.
-- Do not pass `start` or `end` (those would make a per-period count). Do use `no_branding=1` if the official image/HTML is used, so "by GoatCounter" is omitted.
-- JSON returns `{"count": "1,234", "count_unique": "1,234"}`. Official docs: `count` is the total as a formatted string with thousands separators; `count_unique` is backwards-compatible and identical, and must not be used for new code. There is no `total` key; `count` is the cumulative total the owner asked for.
-- Official responses may be cached for up to four hours.
-- The official SVG/HTML/PNG widget's default wording is "Views for this page" and its default size is 200×80 (200×60 with `no_branding`). That is not yet the owner's phrase `visits nnn`.
+Example markup (the path must be exactly the pixel `p=` value, including the leading `/`):
 
-Implementation rule:
+```html
+<img src="https://grokforum.goatcounter.com/counter//tenderwatch/.svg?no_branding=1" alt="Views for this page">
+```
 
-1. **Prefer no-JS.** If the official `/counter/<path>.svg` (or `.html`/`.png`) can be styled (`style=`, `no_branding=1`) to a small, low-contrast footer line that reads as `visits nnn` with international grouping, use that image or HTML and add no script.
-2. **Otherwise**, a tiny first-party fetch of `https://grokforum.goatcounter.com/counter/` + `encodeURIComponent('/<site-slug>/')` + `.json`, display `visits ` plus the `count` field, and **hide the whole line** if the request fails, 404s, or returns an empty or unusable body. Never load `count.js` or `gc.zgo.at`.
-3. **CSP impact.** For the no-JS image: widen `img-src` to `https://grokforum.goatcounter.com` (covers `/count` and `/counter/`). For the JSON fallback only: also allow `connect-src https://grokforum.goatcounter.com` and a tightly scoped `script-src` for a small same-origin or (only where a page already allows it) tightly limited inline snippet on the index page. If a script is required, any "no JavaScript" / "no scripts" sentence on the privacy or method page must be updated so it stays true. Sites that currently ship no JavaScript should use the no-JS image unless it cannot meet the wording.
+So `p=/watch/` becomes `/counter//tenderwatch/.svg`. A trailing-slash mismatch can 404. Official docs: https://www.goatcounter.com/help/visitor-counter (rechecked 29 Nov 2026). Official responses may be cached for up to four hours.
+
+The setting **"Allow adding visitor counts on your website"** defaults to off, to prevent unintentional leaking of data.
+
+**Go-live ordering** (owner GO steps; this RFC does not take them):
+
+1. Owner GO to turn on "Allow adding visitor counts on your website". The SVG badge is an `<img>` and cannot hide a 403; **do not publish the visible badge until this setting is on**.
+2. Owner GO to purge the `/cavus-test` test path from the GoatCounter site, so it does not pollute the public counts.
+3. CAB plus a quoted PROD GO to place the pixel and the visible badge on the live host.
+
+The home page ships the pixel and the badge together, so neither is published until steps 1 and 3 are done.
+
+**CSP (exact):** `img-src` adds `https://grokforum.goatcounter.com`, which covers both `/count` (pixel) and `/counter/…` (SVG badge). No `script-src`, `connect-src`, or `frame-src` is added for GoatCounter.
+
+The privacy page (or, where the site has no privacy page, the method page) must say that the visible badge is fetched from GoatCounter on each home-page view.
 
 Per-page counters on sub-pages are out of scope. Add them later only if the counts show a sub-page is popular, under a new RFC (t870u).
+
 
 
 ## GoatCounter site code and path
@@ -111,16 +117,16 @@ This site's slug is `tenderwatch`. The only tracking path is:
 
 The matching public-counter URL is:
 
-`https://grokforum.goatcounter.com/counter//tenderwatch/.json`
+`https://grokforum.goatcounter.com/counter//tenderwatch/.svg?no_branding=1`
 
-Do **not** put a pixel or a visible counter on `/method/`, `/privacy/`, `404.html`, or any other sub-page.
+Do **not** put a pixel or a visible badge on `/method/`, `/privacy/`, `404.html`, or any other sub-page.
 
 ## Scope — files that change (DEV)
 
 | Path | Change |
 |---|---|
-| `tw/site.py` | Extend `CSP` (today: `default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`) so `img-src` also allows `https://grokforum.goatcounter.com`. If and only if the JSON fallback is used on the home page, also allow `connect-src https://grokforum.goatcounter.com` and a tightly scoped `script-src` for that snippet. In `page()`, add the no-JS pixel with `p=/tenderwatch/` and the `visits nnn` line **only when rendering the register home page**. Other pages may inherit the widened CSP but must not get the pixel or the visits line. Update the privacy-page visitor sentence (around the current "no cookies, no analytics, no trackers and no scripts" text) so it stays honest: no cookies, no forms, no accounts; this image pixel is used on the home page only; the visible `visits nnn` figure is the cumulative total for this site since launch; aggregates (browser, OS, country-level location, language, path counts); no IP in the GoatCounter database; 8-hour in-memory IP/User-Agent; individual pageviews off; public-counter setting used to display the total; hosting in Finland and Germany, operator in Ireland. Keep "no scripts" only if the no-JS widget is used; if the JSON fallback is required, qualify that sentence so it stays true. Contact remains `privacy@grokforum.site`. Do not add `count.js` (tests forbid a GoatCounter script). |
-| `tests/test_site_build.py` | Keep `test_every_page_has_draft_noindex_privacy_csp` (noindex, DRAFT, privacy link, CSP present, no unexpected `<script>`, robots `Disallow: /`). Add assertions for the home-page pixel and visits line, their absence on method / privacy / 404, and the widened `img-src`. Update any wording assertion that required "no analytics". |
+| `tw/site.py` | Set `CSP` to exactly `default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data: https://grokforum.goatcounter.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'` (today it is the same string with `img-src 'self' data:` only). Keep existing `frame-ancestors 'none'` (it is not `frame-src`). Do not add `script-src`, `connect-src`, or `frame-src`. In `page()`, add the no-JS pixel with `p=/tenderwatch/` and the official SVG badge as a plain `<img src="https://grokforum.goatcounter.com/counter//tenderwatch/.svg?no_branding=1" alt="Views for this page">` (optional discreet `style=`) **only when rendering the register home page**. Other pages may inherit the widened `img-src` but must not get the pixel or the badge. Update the privacy-page visitor sentence (around the current "no cookies, no analytics, no trackers and no scripts" text) so it stays honest: no cookies, no scripts, no forms, no accounts; this image pixel and official SVG badge are used on the home page only; the visible badge is fetched from GoatCounter on each home-page view; aggregates (browser, OS, country-level location, language, path counts); no IP in the GoatCounter database; 8-hour in-memory IP/User-Agent; individual pageviews off; public-counter setting used to display the badge; hosting in Finland and Germany, operator in Ireland. Contact remains `privacy@grokforum.site`. Do not add `count.js` (tests forbid a script). |
+| `tests/test_site_build.py` | Keep `test_every_page_has_draft_noindex_privacy_csp` (noindex, DRAFT, privacy link, CSP present, no unexpected `<script>`, robots `Disallow: /`). Add assertions for the home-page pixel and official SVG badge, their absence on method / privacy / 404, the exact CSP string above, and the privacy-page sentence that the badge is fetched from GoatCounter on each home-page view. Update any wording assertion that required "no analytics". |
 | `docs/rfc/CHG-TW-017.md` | This RFC. |
 | `STATUS.md` | Implementation row when the code change is made. |
 
@@ -130,14 +136,14 @@ The later publish to GrokForum/tenderwatch-site (`index.html`, `404.html`, `meth
 
 - `noindex, nofollow` and `robots.txt` `Disallow: /`.
 - DRAFT banner, register content, masking and holds, method page, and the rest of the privacy page.
-- No GoatCounter `count.js`, no `gc.zgo.at`. Public pages stay script-free unless the JSON fallback is required on the home page only, in which case the privacy wording must match.
+- No GoatCounter `count.js`, no `gc.zgo.at`. Public pages stay script-free. "No scripts" on the privacy page stays true.
 - `Referrer-Policy: no-referrer`.
 - Role contact `privacy@grokforum.site` only.
 - The repo's private visibility; this RFC must not be copied to the public site repo in a form that would publish internal paths or private-tree notes beyond what the public site already shows.
 
 ## Out of scope
 
-Implementation in this draft; review or merge; paying for GoatCounter; turning on "Allow adding visitor counts on your website" (go-live GO); purging the `/cavus-test` path (do that before go-live); DNS; live HTML edits; changing robots or indexing; making this private repo public; per-page counters on sub-pages (new RFC later, only if a sub-page is popular).
+Implementation in this draft; review or merge; paying for GoatCounter; the go-live owner GOs in the ordering section above (public-counter setting, `/cavus-test` purge, CAB + PROD GO); DNS; live HTML edits; changing robots or indexing; making this private repo public; per-page counters on sub-pages (new RFC later, only if a sub-page is popular).
 
 ## POPIA / privacy
 
@@ -150,9 +156,9 @@ Unchanged. The site stays noindex with `Disallow: /`. The pixel still fires for 
 ## Success proof (DEV)
 
 - `tests/test_site_build.py` (and the usual test run) pass.
-- The home page has one GoatCounter count `<img>` with `p=/tenderwatch/`, the `visits nnn` line (or official no-JS widget styled to that phrase; or a fetch that hides the line on failure), no `count.js`, and a CSP that allows the GoatCounter origin (and `connect-src` / a scoped script only if the JSON fallback is used).
-- Method, privacy, and 404 pages have **no** count pixel and **no** visits line.
-- Privacy page describes this home-page counter and the cumulative figure; noindex and `Disallow: /` unchanged.
+- The home page has one GoatCounter count `<img>` with `p=/tenderwatch/` and one official SVG badge `<img>` (`/counter//tenderwatch/.svg`, optional `no_branding=1` / discreet `style=`), no `count.js`, and no script. CSP is exactly `default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data: https://grokforum.goatcounter.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`.
+- Method, privacy, and 404 pages have **no** count pixel and **no** visible badge.
+- Privacy page describes this home-page counter and states that the visible badge is fetched from GoatCounter on each home-page view; noindex and `Disallow: /` unchanged.
 - No secrets or personal mailbox in the diff. The public site code `grokforum` may appear.
 - popia-review: PASS.
 
@@ -169,6 +175,11 @@ Success of a later rollback drill belongs in a CAB, which this RFC does not writ
 ## Seen, not touched
 
 Unrelated dead code, register content, masking and holds, DRAFT banners, and indexing are left alone. This RFC does not change robots.txt or `noindex` / `index` metas. It does not turn on the public-counter setting, and it does not put keys, tokens, account ids, or any personal mailbox in the tree.
+
+
+## Pages / Jekyll exposure (checked 29 Nov 2026)
+
+This repo (tenderwatch-sa) is the private generator, not the GitHub Pages source. It has no `_config.yml` and no `.nojekyll`. This RFC file lives under `docs/rfc/` and is not published from this repo. The publish target is GrokForum/tenderwatch-site. Do not copy this RFC into the public site repo.
 
 ## Approval
 

@@ -89,7 +89,7 @@ Example markup (the path must be exactly the pixel `p=` value, including the lea
 <img src="https://grokforum.goatcounter.com/counter//tenderwatch/.svg?no_branding=1" alt="Views for this page">
 ```
 
-So `p=/watch/` becomes `/counter//tenderwatch/.svg`. A trailing-slash mismatch can 404. Official docs: https://www.goatcounter.com/help/visitor-counter (rechecked 29 Nov 2026). Official responses may be cached for up to four hours.
+So `p=/tenderwatch/` becomes `/counter//tenderwatch/.svg`. A trailing-slash mismatch can 404. Official docs: https://www.goatcounter.com/help/visitor-counter (rechecked 29 Nov 2026). Official responses may be cached for up to four hours.
 
 The setting **"Allow adding visitor counts on your website"** defaults to off, to prevent unintentional leaking of data.
 

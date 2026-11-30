@@ -17,6 +17,8 @@ The live site is **DRAFT, not indexed** (`noindex, nofollow` and `robots.txt` `D
 
 **Revised 29 Nov 2026, later the same day (Africa/Johannesburg), local only, not pushed (t873; reviewer follow-up):** the visible counter is GoatCounter's official no-JS `.svg` badge via a plain `<img>`, with GoatCounter's own wording ("Views for this page"); t871u's `visits nnn` line and any JSON fetch are dropped. "No JavaScript is used" stays true. Exact CSP is `img-src` plus `https://grokforum.goatcounter.com` only (no `script-src`, `connect-src`, or `frame-src`). Purging `/cavus-test` is an owner GO step at go-live, like the public-counter setting. The privacy or method page must say the visible badge is fetched from GoatCounter on each home-page view. The badge must not be published until the public-counter setting is on (the image cannot hide a 403). Jekyll/Pages exposure is recorded below, and is fixed in this branch where a `_config.yml` exclude is the safe fix.
 
+**Revised 30 Nov 2026 (Africa/Johannesburg), local only, not pushed:** the owner confirmed that `privacy@grokforum.site` may be published as the contact on every watch site, so a privacy or method page (and the footer) may name it. Rollback must remove the visible badge if GoatCounter's "Allow adding visitor counts on your website" setting is ever turned off.
+
 ## Goal
 
 Add a cookie-free, JavaScript-free GoatCounter traffic pixel to the TenderWatch **home page only** (the register index), widen the shared CSP so `img-src` allows the count pixel and the official SVG badge, show that discreet official "Views for this page" badge in or next to the footer on that same page, and update the privacy-page visitor sentence so it stays honest (including that the visible badge is fetched from GoatCounter on each home-page view). Use the shared `grokforum` account and endpoint `https://grokforum.goatcounter.com/count`. No `count.js`, no JSON fetch, and no JavaScript. "No scripts" wording stays true.
@@ -149,6 +151,8 @@ Implementation in this draft; review or merge; paying for GoatCounter; the go-li
 
 Same processing as the shared docs section. The public counter, once enabled, exposes the cumulative visit total for `p=/tenderwatch/`. The privacy page must not keep a bare "no analytics, no trackers" claim after the pixel is added. Leave individual pageviews off. popia-review on the built pages before publish (held rows and masking stay as they are). No personal mailbox, keys, or account ids in the RFC or the diff.
 
+Owner decision, 30 Nov 2026 (Africa/Johannesburg): `privacy@grokforum.site` may be published as the contact on every watch site. Naming it on a privacy page, a method page, or in the footer is intended and allowed. It remains the only email these pages may name. Never publish the owner's personal mailbox, or any key, token, or account id.
+
 ## robots / noindex
 
 Unchanged. The site stays noindex with `Disallow: /`. The pixel still fires for human visitors and may be requested by crawlers (official bot-count caveat).
@@ -169,6 +173,8 @@ Rollback is git. Do not make `.bkp` files.
 - Before merge: close the branch or pull request; `main` is unchanged.
 - After merge, before publish: revert the merge commit on the code repo.
 - After a PROD publish (only once CAB and a quoted owner GO exist): revert the publish commit in the site repo (and the generator commit if it would republish the pixel) to the pre-change SHA recorded above, or to the revert of the implementation commit, and republish that tree.
+
+- If the GoatCounter setting "Allow adding visitor counts on your website" is ever turned off after the badge is live, rollback must remove the visible badge from the published home page and republish. Git remains the mechanism (revert to the pre-change SHA, or a forward commit that drops the badge `<img>`). The badge is an `<img>` and cannot hide a 403. A full rollback of this RFC also removes the count pixel, which this change ships together with the badge.
 
 Success of a later rollback drill belongs in a CAB, which this RFC does not write.
 

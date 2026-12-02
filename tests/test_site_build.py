@@ -193,6 +193,37 @@ def test_every_page_has_draft_noindex_privacy_csp(tmp_path: Path):
     assert "mailto:privacy@grokforum.site" in priv and "GrokForum" in priv
     assert "its buyer and the award value shown on the row" in priv  # masked rows have no tender reference
     assert "https://inforegulator.org.za/" in priv
+    csp = (
+        "default-src 'none'; style-src 'unsafe-inline'; "
+        "img-src 'self' data: https://grokforum.goatcounter.com; "
+        "base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    )
+    pixel = "https://grokforum.goatcounter.com/count?p=/tenderwatch/"
+    badge = "https://grokforum.goatcounter.com/counter//tenderwatch/.svg?no_branding=1"
+    home = (tmp_path / "index.html").read_text(encoding="utf-8")
+    assert f'<meta http-equiv="Content-Security-Policy" content="{csp}">' in home
+    assert home.count(pixel) == 1
+    assert home.count(badge) == 1
+    assert f'src="{badge}" alt="Views for this page"' in home
+    assert "count.js" not in home
+    assert "gc.zgo.at" not in home
+    assert "<script" not in home
+    assert "no analytics" not in priv.lower()
+    assert "no trackers" not in priv.lower()
+    assert "The visible badge is fetched from GoatCounter on each home-page view" in priv
+    assert "no scripts" in priv.lower() or "no scripts" in priv
+    for rel in (
+        "method/index.html",
+        "method/registration-numbers/index.html",
+        "privacy/index.html",
+        "404.html",
+    ):
+        t = (tmp_path / rel).read_text(encoding="utf-8")
+        assert f'<meta http-equiv="Content-Security-Policy" content="{csp}">' in t, rel
+        assert "goatcounter.com/count" not in t, rel
+        assert "goatcounter.com/counter" not in t, rel
+        assert "count.js" not in t, rel
+        assert "<script" not in t, rel
 
 
 def test_registration_numbers_page_is_intended_policy(tmp_path: Path):

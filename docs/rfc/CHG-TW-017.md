@@ -2,12 +2,12 @@
 
 **Status:** DRAFT — not implemented, not reviewed, not merged, not deployed.
 **Environment:** DEV — branch `rfc/CHG-TW-017`. This RFC is for later DEV work. Placing the pixel or the visible counter on the live site (tenderwatch.grokforum.site) is PROD and will need CAB plus a quoted owner GO later. This RFC does not write a CAB and does not ask the owner for a GO.
-**Pre-change SHA (rollback base):** `ed5d59a0c412d31f9cbdc9ead3076af7dcd9942e` (`main` of GrokForum/tenderwatch-sa as of 29 Nov 2026, Africa/Johannesburg; CHG-TW-019 E&OE / corrections notice, squash of PR #28).
-**Publish-target SHA (GrokForum/tenderwatch-site `main`, unchanged by this RFC):** `58e680027003db99de01e689308773ad6fba0251`.
-**Date:** 24 Nov 2026 (Africa/Johannesburg); refreshed 29 Nov 2026, and again later the same day (t873).
+**Pre-change SHA (rollback base):** `c060fcd87a4af2da3d6845a00c9f3d9a371cb891` (`main` of GrokForum/tenderwatch-sa as of 2 Dec 2026, Africa/Johannesburg; licence: PolyForm Noncommercial (code) + CC BY-NC-SA (data/text)).
+**Publish-target SHA (GrokForum/tenderwatch-site `main`, unchanged by this RFC):** `f9b97b2efa41e728aafe1b09d0ff2d50d82e9445` (publish of CHG-TW-018/019 E&OE notice and Watch back-link from tenderwatch-sa `c060fcd8`).
+**Date:** 24 Nov 2026 (Africa/Johannesburg); refreshed 29 Nov 2026, again later that day (t873), 30 Nov 2026, and 2 Dec 2026.
 **Repo:** https://github.com/GrokForum/tenderwatch-sa (PRIVATE, generator). Live host (unchanged by this RFC): https://tenderwatch.grokforum.site/  (published from GrokForum/tenderwatch-site).
 
-**Why 017 is kept:** 015 and 016 are on `main` / remote branches; 018 (watch back-link) and 019 (E&OE, now on `main`) are also taken. **CHG-TW-017** was not found on `main` or remote branches and remains the free gap used by this draft.
+**Why 017 is kept:** 015 and 016 are on `main` / remote branches; 018 (watch back-link) and 019 (E&OE) are also on `main`, followed by the 2 Dec 2026 licence commit. **CHG-TW-017** was not found on `main` or remote branches and remains the free gap used by this draft.
 
 The live site is **DRAFT, not indexed** (`noindex, nofollow` and `robots.txt` `Disallow: /`). This RFC must not change that.
 
@@ -18,6 +18,8 @@ The live site is **DRAFT, not indexed** (`noindex, nofollow` and `robots.txt` `D
 **Revised 29 Nov 2026, later the same day (Africa/Johannesburg), local only, not pushed (t873; reviewer follow-up):** the visible counter is GoatCounter's official no-JS `.svg` badge via a plain `<img>`, with GoatCounter's own wording ("Views for this page"); t871u's `visits nnn` line and any JSON fetch are dropped. "No JavaScript is used" stays true. Exact CSP is `img-src` plus `https://grokforum.goatcounter.com` only (no `script-src`, `connect-src`, or `frame-src`). Purging `/cavus-test` is an owner GO step at go-live, like the public-counter setting. The privacy or method page must say the visible badge is fetched from GoatCounter on each home-page view. The badge must not be published until the public-counter setting is on (the image cannot hide a 403). Jekyll/Pages exposure is recorded below, and is fixed in this branch where a `_config.yml` exclude is the safe fix.
 
 **Revised 30 Nov 2026 (Africa/Johannesburg), local only, not pushed:** the owner confirmed that `privacy@grokforum.site` may be published as the contact on every watch site, so a privacy or method page (and the footer) may name it. Rollback must remove the visible badge if GoatCounter's "Allow adding visitor counts on your website" setting is ever turned off.
+
+**Revised 2 Dec 2026 (Africa/Johannesburg), local only, not pushed:** forward-merged onto current `main` `c060fcd8` (licence commit). Pre-change SHA and tenderwatch-site publish-target SHA (`f9b97b2e`) refreshed. CHG-TW-017 is still free. Privacy contact remains `privacy@grokforum.site`. This is still not a CAB and not a live-pixel GO.
 
 ## Goal
 

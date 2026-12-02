@@ -96,7 +96,8 @@ VALUE_NOTE_TEXT = {
 }
 
 CSP = (
-    "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; "
+    "default-src 'none'; style-src 'unsafe-inline'; "
+    "img-src 'self' data: https://grokforum.goatcounter.com; "
     "base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 )
 # frame-ancestors is ignored in a meta CSP; it is kept for when headers become possible and is harmless.
@@ -453,6 +454,7 @@ td:first-child{white-space:nowrap}td:nth-child(8){min-width:14rem}
 .hl{background:#fff4d6}
 footer{color:#4a5560;font-size:.88rem;padding:1rem}
 @media (prefers-color-scheme:dark){body{color:#e6edf3;background:#0f161d}main{background:#16202a}a{color:#7cc0ff}th{background:#1f2a35}th,td{border-color:#2d3a46}.note,footer{color:#9aa7b4}.hl{background:#3a3212}}
+.gc-views{display:block;margin:.75rem 0 0;opacity:.65;max-width:200px;height:auto}
 """.strip()
 
 BANNER = (
@@ -466,7 +468,15 @@ NAV = ('<nav aria-label="Site"><a href="/">Register</a><a href="/method/">Source
        '<a href="/privacy/">Privacy and contact</a></nav>')
 
 
-def page(title: str, body: str) -> str:
+def page(title: str, body: str, *, counter: bool = False) -> str:
+    gc = ""
+    if counter:
+        gc = (
+            '<img src="https://grokforum.goatcounter.com/count?p=/tenderwatch/" alt="">\n'
+            '<img class="gc-views" '
+            'src="https://grokforum.goatcounter.com/counter//tenderwatch/.svg?no_branding=1" '
+            'alt="Views for this page">\n'
+        )
     return (
         "<!doctype html>\n<html lang=\"en-ZA\">\n<head>\n<meta charset=\"utf-8\">\n"
         "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
@@ -484,9 +494,11 @@ def page(title: str, body: str) -> str:
         f'<a href="{REG_NUMBERS_PATH}">Registration numbers</a> · '
         '<a href="/privacy/">Privacy and contact</a></p>\n'
         '<p><a href="https://watch.grokforum.site/">Part of the Watch network — watch.grokforum.site</a></p>\n'
-        f'<p>E&amp;OE. Findings are subject to the source data. <a href="/method/">Our methodology is published</a>. Report errors to <a href="mailto:{ROLE_EMAIL}">{ROLE_EMAIL}</a>; confirmed errors will be retracted.</p></footer>\n'
+        f'<p>E&amp;OE. Findings are subject to the source data. <a href="/method/">Our methodology is published</a>. Report errors to <a href="mailto:{ROLE_EMAIL}">{ROLE_EMAIL}</a>; confirmed errors will be retracted.</p>\n'
+        f"{gc}</footer>\n"
         "</body>\n</html>\n"
     )
+
 
 
 def _sources_html(sources: Sequence[Mapping]) -> str:
@@ -576,7 +588,7 @@ def render_index(model: Mapping, *, etenders_retrieved: str) -> str:
 {chr(10).join(rows_html)}
 </tbody></table></div>
 """.strip()
-    return page("Register", body)
+    return page("Register", body, counter=True)
 
 
 def render_method(model: Mapping, *, etenders_retrieved: str) -> str:
@@ -644,7 +656,7 @@ def render_privacy() -> str:
 <p>The site processes only information that public bodies have already published in official public records, and shows it as found, with its source.</p>
 <p>The lawful basis is the processing of information in public records that the data subject or a public body made public, for this accountability purpose <strong>[legal wording unverified]</strong>.</p></section>
 <section id="not"><h2>4. What the site does not do</h2>
-<p>The site uses no cookies, no analytics, no trackers and no scripts. It has no forms and no accounts.</p></section>
+<p>The site uses no cookies and no scripts. It has no forms and no accounts. An image pixel and GoatCounter's official &quot;Views for this page&quot; SVG badge are used on the home page only. The visible badge is fetched from GoatCounter on each home-page view. GoatCounter stores aggregates only: browser, operating system, country-level location, language, and path counts. IP addresses are not stored in the GoatCounter database. GoatCounter keeps an in-memory copy of the IP address and User-Agent for up to 8 hours. Individual pageviews stay off. The public counter setting is used to display the badge. Hosted data is in Finland and Germany; the operator is in Ireland.</p></section>
 <section id="corrections"><h2>5. Corrections, removal and right of reply</h2>
 <p>To ask for a correction or a removal, or to reply about a record, send an e-mail to {m}.</p>
 <p>Identify the record by its award date and its tender reference. Where no tender reference is shown (masked rows), identify it by its buyer and the award value shown on the row. Do not send ID numbers, phone numbers or addresses.</p></section>

@@ -122,7 +122,7 @@ CFG = {"site_url": "https://tenderwatch.example", "site_repo": "GrokForum/tender
 
 
 def _build_ok(staging: Path):
-    m = site.build_site(fixture_rows(), staging)
+    m = site.build_site(fixture_rows(), staging, etenders_retrieved="2026-10-19")
     return {"content_sha256": m["content_sha256"], "rows_total": 9, "group_counts": m["group_counts"],
             "year_counts": m["year_counts"], "scans": {"pii": 0}, "scans_clean": True}
 
@@ -230,7 +230,7 @@ def test_publish_fast_forwards_the_site_when_enabled(tmp_path: Path):
     _g("clone", "-q", str(origin), str(site_dir), cwd=tmp_path)
     _init_identity(site_dir)
     staging = tmp_path / "staging"
-    site.build_site(fixture_rows(), staging)
+    site.build_site(fixture_rows(), staging, etenders_retrieved="2026-10-19")
     cfg = {**CFG, "publish_enabled": True}
     status = nightly.publish_to_site(staging, site_dir, cfg, True, "2026-11-20", allowed_remotes={str(origin)})
     assert status.startswith("published")
@@ -333,7 +333,7 @@ def _site_pair(tmp_path: Path):
     _g("clone", "-q", str(origin), str(site_dir), cwd=tmp_path)
     _init_identity(site_dir)
     staging = tmp_path / "staging"
-    site.build_site(fixture_rows(), staging)
+    site.build_site(fixture_rows(), staging, etenders_retrieved="2026-10-19")
     return origin, site_dir, staging
 
 
@@ -405,3 +405,30 @@ def test_missing_holds_file_fails_the_night_and_never_publishes(tmp_path: Path):
     assert rec["publish"] == "refused (an earlier step failed)"
     assert rec["result"] == "FAIL"
     assert not fake.pushed()
+
+
+def test_publish_leaves_the_site_changes_folder_in_place(tmp_path: Path):
+    """A publish copies only managed files and must not delete changes/ (standing rule)."""
+    origin = tmp_path / "GrokForum" / "tenderwatch-site.git"
+    origin.parent.mkdir(parents=True)
+    _g("init", "-q", "--bare", "-b", "main", str(origin), cwd=tmp_path)
+    seed = tmp_path / "seed"
+    _g("clone", "-q", str(origin), str(seed), cwd=tmp_path)
+    _init_identity(seed)
+    (seed / "CNAME").write_text("tenderwatch.example\n")
+    (seed / "changes").mkdir()
+    (seed / "changes" / "RFC-KEEP.md").write_text("SITE CHANGES TOKEN-CHANGES\n")
+    _g("add", "CNAME", "changes/RFC-KEEP.md", cwd=seed)
+    _g("commit", "-q", "-m", "init with changes", cwd=seed)
+    _g("push", "-q", "origin", "HEAD:main", cwd=seed)
+    site_dir = tmp_path / "site"
+    _g("clone", "-q", str(origin), str(site_dir), cwd=tmp_path)
+    _init_identity(site_dir)
+    staging = tmp_path / "staging"
+    site.build_site(fixture_rows(), staging, etenders_retrieved="2026-10-19")
+    cfg = {**CFG, "publish_enabled": True}
+    status = nightly.publish_to_site(staging, site_dir, cfg, True, "2026-11-20", allowed_remotes={str(origin)})
+    assert status.startswith("published")
+    assert (site_dir / "changes" / "RFC-KEEP.md").read_text(encoding="utf-8") == "SITE CHANGES TOKEN-CHANGES\n"
+    assert (site_dir / "CNAME").read_text() == "tenderwatch.example\n"
+    assert (site_dir / "health-line.js").is_file()

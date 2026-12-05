@@ -17,6 +17,8 @@ The build is deterministic (no clock in any file), so the same inputs give the s
 """
 from __future__ import annotations
 
+from tw import health_line as H
+
 import csv
 import hashlib
 import html
@@ -96,7 +98,7 @@ VALUE_NOTE_TEXT = {
 }
 
 CSP = (
-    "default-src 'none'; style-src 'unsafe-inline'; "
+    "default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; "
     "img-src 'self' data: https://grokforum.goatcounter.com; "
     "base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 )
@@ -111,6 +113,7 @@ MANAGED_FILES = (
     "robots.txt",
     "register.csv",
     "manifest.json",
+    "health-line.js",
 )
 
 
@@ -455,6 +458,11 @@ td:first-child{white-space:nowrap}td:nth-child(8){min-width:14rem}
 footer{color:#4a5560;font-size:.88rem;padding:1rem}
 @media (prefers-color-scheme:dark){body{color:#e6edf3;background:#0f161d}main{background:#16202a}a{color:#7cc0ff}th{background:#1f2a35}th,td{border-color:#2d3a46}.note,footer{color:#9aa7b4}.hl{background:#3a3212}}
 .gc-views{display:block;margin:.75rem 0 0;opacity:.65;max-width:200px;height:auto}
+.health-line{margin:0;padding:.5rem 1rem;font-size:.95rem;line-height:1.4;background:#f3f4f6;border-bottom:1px solid #d9d9de;color:#1d1d1f}
+.health-line time{font-weight:600}
+.health-line-stale-note{display:none;font-weight:600}
+.health-line--stale{background:#f3e3c3;border-bottom-color:#c48700;color:#3a2a00}
+.health-line--stale .health-line-stale-note{display:inline}
 """.strip()
 
 BANNER = (
@@ -468,7 +476,7 @@ NAV = ('<nav aria-label="Site"><a href="/">Register</a><a href="/method/">Source
        '<a href="/privacy/">Privacy and contact</a></nav>')
 
 
-def page(title: str, body: str, *, counter: bool = False) -> str:
+def page(title: str, body: str, *, counter: bool = False, etenders_retrieved: str = "") -> str:
     gc = ""
     if counter:
         gc = (
@@ -477,6 +485,7 @@ def page(title: str, body: str, *, counter: bool = False) -> str:
             'src="https://grokforum.goatcounter.com/counter//tenderwatch/.svg?no_branding=1" '
             'alt="Views for this page">\n'
         )
+    health = H.markup(H.from_retrieved(etenders_retrieved))
     return (
         "<!doctype html>\n<html lang=\"en-ZA\">\n<head>\n<meta charset=\"utf-8\">\n"
         "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
@@ -484,10 +493,11 @@ def page(title: str, body: str, *, counter: bool = False) -> str:
         f"<meta http-equiv=\"Content-Security-Policy\" content=\"{CSP}\">\n"
         "<meta name=\"referrer\" content=\"no-referrer\">\n"
         "<link rel=\"icon\" href=\"data:,\">\n"
+        f"{H.script_tag()}\n"
         f"<title>DRAFT · {E(title)} · {SITE_NAME}</title>\n"
         f"<style>\n{STYLE}\n</style>\n</head>\n<body>\n"
         "<a class=\"skip\" href=\"#main\">Skip to content</a>\n"
-        f"{BANNER}\n<header><p><strong>{SITE_NAME}</strong> (DRAFT)</p>{NAV}</header>\n"
+        f"{BANNER}\n{health}\n<header><p><strong>{SITE_NAME}</strong> (DRAFT)</p>{NAV}</header>\n"
         f"<main id=\"main\">\n{body}\n</main>\n"
         f"<footer><p>{SITE_NAME} · DRAFT · Responsible party: {RESPONSIBLE_PARTY} · "
         f'<a href="/method/">Sources and method</a> · '
@@ -588,7 +598,7 @@ def render_index(model: Mapping, *, etenders_retrieved: str) -> str:
 {chr(10).join(rows_html)}
 </tbody></table></div>
 """.strip()
-    return page("Register", body, counter=True)
+    return page("Register", body, counter=True, etenders_retrieved=etenders_retrieved)
 
 
 def render_method(model: Mapping, *, etenders_retrieved: str) -> str:
@@ -623,7 +633,7 @@ def render_method(model: Mapping, *, etenders_retrieved: str) -> str:
 <h2>Company registration numbers</h2>
 <p class="note"><em>Intended policy, not yet implemented on any of these sites: company registration numbers would be shown only where they appear in a public document we cite (for example an eTenders award notice or a company&#39;s own published page), with a link to that document. We do not use CIPC&#39;s website or searches, because CIPC&#39;s website terms restrict reproduction and publication (<a href="{CIPC_TERMS_URL}">CIPC Terms and conditions</a>). Where a source gives no number, the field would read &quot;Not published in source&quot;. {REG_NUMBER_SURVEY_HTML} This is a data gap, not a finding about any company. Not legal advice.</em> See <a href="{REG_NUMBERS_PATH}">Why we don&#39;t show company registration numbers</a>.</p>
 {_national_method(model)}""".strip()
-    return page("Sources and method", body)
+    return page("Sources and method", body, etenders_retrieved=etenders_retrieved)
 
 
 def _national_method(model: Mapping) -> str:
@@ -638,7 +648,7 @@ def _national_method(model: Mapping) -> str:
             "<li>Names are masked by the same rules, including a firm whose name reads as a person's name.</li>\n</ul>")
 
 
-def render_privacy() -> str:
+def render_privacy(*, etenders_retrieved: str = "") -> str:
     m = f'<a href="mailto:{ROLE_EMAIL}">{ROLE_EMAIL}</a>'
     body = f"""
 <h1>Privacy and contact</h1>
@@ -656,7 +666,7 @@ def render_privacy() -> str:
 <p>The site processes only information that public bodies have already published in official public records, and shows it as found, with its source.</p>
 <p>The lawful basis is the processing of information in public records that the data subject or a public body made public, for this accountability purpose <strong>[legal wording unverified]</strong>.</p></section>
 <section id="not"><h2>4. What the site does not do</h2>
-<p>The site uses no cookies and no scripts. It has no forms and no accounts. An image pixel and GoatCounter's official &quot;Views for this page&quot; SVG badge are used on the home page only. The visible badge is fetched from GoatCounter on each home-page view. GoatCounter stores aggregates only: browser, operating system, country-level location, language, and path counts. IP addresses are not stored in the GoatCounter database. GoatCounter keeps an in-memory copy of the IP address and User-Agent for up to 8 hours. Individual pageviews stay off. The public counter setting is used to display the badge. Hosted data is in Finland and Germany; the operator is in Ireland.</p></section>
+<p>The site uses no cookies. It has no forms and no accounts. A single same-origin script marks the data-refresh health line amber when the expected nightly window is missed; it makes no network calls and sets no cookies. An image pixel and GoatCounter's official &quot;Views for this page&quot; SVG badge are used on the home page only. The visible badge is fetched from GoatCounter on each home-page view. GoatCounter stores aggregates only: browser, operating system, country-level location, language, and path counts. IP addresses are not stored in the GoatCounter database. GoatCounter keeps an in-memory copy of the IP address and User-Agent for up to 8 hours. Individual pageviews stay off. The public counter setting is used to display the badge. Hosted data is in Finland and Germany; the operator is in Ireland.</p></section>
 <section id="corrections"><h2>5. Corrections, removal and right of reply</h2>
 <p>To ask for a correction or a removal, or to reply about a record, send an e-mail to {m}.</p>
 <p>Identify the record by its award date and its tender reference. Where no tender reference is shown (masked rows), identify it by its buyer and the award value shown on the row. Do not send ID numbers, phone numbers or addresses.</p></section>
@@ -669,10 +679,10 @@ def render_privacy() -> str:
 <p>You can ask for a correction of your information, or object to its processing, by e-mail to {m}.</p>
 <p>You can also complain to the <a href="{INFO_REGULATOR_URL}">Information Regulator (South Africa)</a>.</p></section>
 """.strip()
-    return page("Privacy and contact", body)
+    return page("Privacy and contact", body, etenders_retrieved=etenders_retrieved)
 
 
-def render_registration_numbers() -> str:
+def render_registration_numbers(*, etenders_retrieved: str = "") -> str:
     """CHG-TW-016: FAQ and methodology note. Intended policy only; the register has no registration-number field."""
     m = f'<a href="mailto:{ROLE_EMAIL}">{ROLE_EMAIL}</a>'
     s32 = f'<a href="{COMPANIES_ACT_S32_URL}">s32(4)</a>'
@@ -698,16 +708,16 @@ def render_registration_numbers() -> str:
 <h2>Methodology note</h2>
 <p class="note"><em>Intended policy, not yet implemented on any of these sites: company registration numbers would be shown only where they appear in a public document we cite (for example an eTenders award notice or a company&#39;s own published page), with a link to that document. We do not use CIPC&#39;s website or searches, because CIPC&#39;s website terms restrict reproduction and publication (<a href="{CIPC_TERMS_URL}">CIPC Terms and conditions</a>). Where a source gives no number, the field would read &quot;Not published in source&quot;. {REG_NUMBER_SURVEY_HTML} This is a data gap, not a finding about any company. Not legal advice.</em></p>
 """.strip()
-    return page("Why we don't show company registration numbers", body)
+    return page("Why we don't show company registration numbers", body, etenders_retrieved=etenders_retrieved)
 
 
-def render_404() -> str:
+def render_404(*, etenders_retrieved: str = "") -> str:
     body = """
 <h1>Page not found</h1>
 <p>There is no page at this address.</p>
 <ul><li><a href="/">Open the register</a></li><li><a href="/privacy/">Privacy and contact</a></li></ul>
 """.strip()
-    return page("Page not found", body)
+    return page("Page not found", body, etenders_retrieved=etenders_retrieved)
 
 
 ROBOTS = "User-agent: *\nDisallow: /\n"
@@ -746,12 +756,14 @@ def build_site(rows: Sequence[Mapping], out_dir: Path, *, lookups: Mapping[str, 
     files = {
         "index.html": render_index(model, etenders_retrieved=etenders_retrieved),
         "method/index.html": render_method(model, etenders_retrieved=etenders_retrieved),
-        "method/registration-numbers/index.html": render_registration_numbers(),
-        "privacy/index.html": render_privacy(),
-        "404.html": render_404(),
+        "method/registration-numbers/index.html": render_registration_numbers(etenders_retrieved=etenders_retrieved),
+        "privacy/index.html": render_privacy(etenders_retrieved=etenders_retrieved),
+        "404.html": render_404(etenders_retrieved=etenders_retrieved),
         "robots.txt": ROBOTS,
         "register.csv": render_csv(model),
     }
+    js = (Path(__file__).resolve().parent / "health-line.js").read_text(encoding="utf-8")
+    files["health-line.js"] = js
     hashes = {k: sha256_bytes(v.encode("utf-8")) for k, v in files.items()}
     content = sha256_bytes(json.dumps(hashes, sort_keys=True).encode("utf-8"))
     manifest = {
@@ -762,6 +774,8 @@ def build_site(rows: Sequence[Mapping], out_dir: Path, *, lookups: Mapping[str, 
         "rules": "CHG-TW-004 revision 7 and 8; built by CHG-TW-006",
         "input_sha256": input_sha256,
         "etenders_retrieved": etenders_retrieved,
+        "data_refreshed_sast": H.iso_sast(H.from_retrieved(etenders_retrieved)),
+        "data_cadence": H.CADENCE,
         "rows_total": model["total"],
         "group_counts": model["group_counts"],
         "year_counts": model["year_counts"],

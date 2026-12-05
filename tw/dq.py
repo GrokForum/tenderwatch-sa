@@ -57,6 +57,7 @@ EXPECTED_CSV_FIELDS = ("award_date", "buyer", "tender_reference", "ocds_id", "su
                        "legal_form_label", "year_cell", "usable_value_zar", "value_note", "indicator", "right_of_reply",
                        "sources")
 MANIFEST_KEYS = {"site", "status", "responsible_party", "contact", "rules", "input_sha256", "etenders_retrieved",
+                 "data_refreshed_sast", "data_cadence",
                  "rows_total", "group_counts", "year_counts", "files", "content_sha256"}
 GROUPS = ("unmasked", "held", "personal", "pending", "withheld")
 MASK_RE = re.compile(r"^(?:[A-Z0-9]\*{5}[a-z0-9]|\*{7})$")

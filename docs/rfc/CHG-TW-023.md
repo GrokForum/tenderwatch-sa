@@ -20,7 +20,7 @@ CHG-TW-007 records an intended nightly run; `publish_enabled` is still false and
 
 - `tw/health_line.py` and `tw/health-line.js`.
 - `tw/site.py` — health line under the DRAFT banner; `script-src 'self'`; inline amber styles; `health-line.js` is a managed file; manifest fields `data_refreshed_sast` and `data_cadence`; privacy page describes the script.
-- `tw/nightly.py` — `SITE_KEEP` now also names licence files and `changes`. Publish still copies only `MANAGED_FILES` and does not delete `SITE_KEEP` paths.
+- `tw/nightly.py` — `SITE_KEEP` now also names licence files and `changes`. Publish copies only `MANAGED_FILES`, snapshots `SITE_KEEP` before the copy, and refuses the publish if a keep path was removed or rewritten.
 - Tests, this RFC, `STATUS.md`.
 
 ## What stays

@@ -432,3 +432,48 @@ def test_publish_leaves_the_site_changes_folder_in_place(tmp_path: Path):
     assert (site_dir / "changes" / "RFC-KEEP.md").read_text(encoding="utf-8") == "SITE CHANGES TOKEN-CHANGES\n"
     assert (site_dir / "CNAME").read_text() == "tenderwatch.example\n"
     assert (site_dir / "health-line.js").is_file()
+
+
+def test_assert_site_keep_catches_a_deleted_changes_file(tmp_path: Path):
+    (tmp_path / "changes").mkdir()
+    (tmp_path / "changes" / "RFC-KEEP.md").write_text("SITE CHANGES TOKEN-CHANGES\n")
+    (tmp_path / "LICENSE").write_text("LIC\n")
+    snap = nightly.snapshot_site_keep(tmp_path)
+    assert "changes" in snap and "LICENSE" in snap
+    (tmp_path / "changes" / "RFC-KEEP.md").unlink()
+    with pytest.raises(nightly.PublishRefused, match="changes/RFC-KEEP.md"):
+        nightly.assert_site_keep(tmp_path, snap)
+
+
+def test_publish_to_site_consults_site_keep(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """Removing the SITE_KEEP snapshot or check from publish_to_site must fail this test."""
+    calls: list[str] = []
+    orig_snap = nightly.snapshot_site_keep
+    orig_assert = nightly.assert_site_keep
+    monkeypatch.setattr(nightly, "snapshot_site_keep", lambda d: calls.append("snap") or orig_snap(d))
+    monkeypatch.setattr(nightly, "assert_site_keep", lambda d, s: calls.append("assert") or orig_assert(d, s))
+
+    origin = tmp_path / "GrokForum" / "tenderwatch-site.git"
+    origin.parent.mkdir(parents=True)
+    _g("init", "-q", "--bare", "-b", "main", str(origin), cwd=tmp_path)
+    seed = tmp_path / "seed"
+    _g("clone", "-q", str(origin), str(seed), cwd=tmp_path)
+    _init_identity(seed)
+    (seed / "CNAME").write_text("tenderwatch.example\n")
+    (seed / "changes").mkdir()
+    (seed / "changes" / "RFC-KEEP.md").write_text("SITE CHANGES TOKEN-CHANGES\n")
+    _g("add", "CNAME", "changes/RFC-KEEP.md", cwd=seed)
+    _g("commit", "-q", "-m", "init with changes", cwd=seed)
+    _g("push", "-q", "origin", "HEAD:main", cwd=seed)
+    site_dir = tmp_path / "site"
+    _g("clone", "-q", str(origin), str(site_dir), cwd=tmp_path)
+    _init_identity(site_dir)
+    staging = tmp_path / "staging"
+    site.build_site(fixture_rows(), staging, etenders_retrieved="2026-10-19")
+    cfg = {**CFG, "publish_enabled": True}
+    status = nightly.publish_to_site(staging, site_dir, cfg, True, "2026-11-20", allowed_remotes={str(origin)})
+    assert status.startswith("published")
+    assert calls == ["snap", "assert"]
+    assert "changes" in nightly.SITE_KEEP
+    assert (site_dir / "changes" / "RFC-KEEP.md").read_text(encoding="utf-8") == "SITE CHANGES TOKEN-CHANGES\n"
+

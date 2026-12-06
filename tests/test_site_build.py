@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import subprocess
 import html
 import json
 import re
@@ -583,7 +584,7 @@ def test_generic_words_file_loads_letters_lowercased(tmp_path: Path):
     assert site_build.load_generic_words(p) == frozenset({"transport", "electrical"})
 
 
-HEALTH_LINE_JS_SHA256 = "13b0de885e0c6d225c07789da19987e960b9334fb62203344ffebf167d85c7e4"
+HEALTH_LINE_JS_SHA256 = "b6f3f7f30ad5c41b2cbf55419af9a39d817b943b4c1fd55ea717907629a00b94"
 
 LIMITED_JS_BAN = (
     "fetch(",
@@ -629,3 +630,48 @@ def test_health_line_js_is_limited(tmp_path: Path) -> None:
             stamp = html.unescape(re.sub(r"<[^>]+>", "", stamp)).strip()
             if "SAST" in stamp:
                 assert stamp in vis, (path, stamp)
+
+def test_health_line_is_weekly_with_eight_day_grace():
+    from tw import health_line as H
+    when = H.from_retrieved("2026-10-19")
+    html = H.markup(when)
+    assert H.CADENCE == "weekly"
+    assert H.GRACE_HOURS == 24
+    assert 'data-cadence="weekly"' in html
+    assert 'data-grace-hours="24"' in html
+    assert "Expected every Friday." in html
+
+
+def test_weekly_cadence_goes_amber_after_eight_days(tmp_path: Path):
+    js = Path(__file__).resolve().parents[1] / "tw" / "health-line.js"
+    runner = tmp_path / "run.js"
+    runner.write_text(
+        """
+const fs = require("fs");
+const vm = require("vm");
+const context = { window: {}, document: undefined, globalThis: undefined };
+context.window = context;
+vm.createContext(context);
+vm.runInContext(fs.readFileSync(process.argv[2], "utf8"), context);
+const H = context.WatchHealthLine;
+const stamp = new Date("2026-12-04T14:00:00+02:00");
+const cases = [
+  ["same Friday 14:00", new Date("2026-12-04T14:00:00+02:00"), false],
+  ["next Friday 14:00", new Date("2026-12-11T14:00:00+02:00"), false],
+  ["Saturday 13:59:59, day 8", new Date("2026-12-12T13:59:59+02:00"), false],
+  ["Saturday 14:00, after 8 days", new Date("2026-12-12T14:00:00+02:00"), true],
+];
+for (const [name, now, want] of cases) {
+  const got = H.isStale(stamp, "weekly", 14, 24, now);
+  if (got !== want) {
+    console.error(name, "got", got, "want", want);
+    process.exit(1);
+  }
+}
+console.log("ok");
+""",
+        encoding="utf-8",
+    )
+    result = subprocess.run(["node", str(runner), str(js)], check=False, capture_output=True, text=True, timeout=15)
+    assert result.returncode == 0, result.stderr or result.stdout
+    assert "ok" in result.stdout

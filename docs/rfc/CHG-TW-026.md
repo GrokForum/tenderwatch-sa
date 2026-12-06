@@ -17,7 +17,7 @@ TenderWatch can only show what is awarded. These four sources add context that m
 
 ## Scope rule: bots only, no manual steps
 
-This is not a manual-intervention exercise. A source is in scope only if a bot can reach it publicly, with verified TLS, inside `robots.txt` and the published terms. This RFC proposes **no** data-sharing request, permission email, clean-copy request, manual export, manual drop, manual lookup or hand-typed value in the published data for any source (the typed expected-value files named below are test gates compared against the bot's extraction; they are not published data). Where a bot cannot reach a source, the RFC does not try to fix that: it records the reason, shows it on the DRAFT site, and re-checks it on every run. Verified TLS is never relaxed, and no refusal, challenge or block is bypassed.
+This is not a manual-intervention exercise. A source is in scope only if a bot can reach it publicly, with verified TLS, inside `robots.txt` and the published terms. This RFC proposes **no** data-sharing request, permission email, clean-copy request, manual export, manual drop, manual lookup or hand-typed value in the published data for any source (typed expected-value files named in this RFC are test fixtures only: the bot extracts the values and the fixture is compared with that extraction; no person types a published value). Where a bot cannot reach a source, the RFC does not try to fix that: it records the reason, shows it on the DRAFT site, and re-checks it on every run. Verified TLS is never relaxed, and no refusal, challenge or block is bypassed.
 
 ## Source order and why
 
@@ -25,19 +25,20 @@ The order is chosen by five tests, applied in this sequence: (1) a bot can reach
 
 | Rank | ID | Why it is here |
 |---|---|---|
-| 1 | TW-N4 | Official Excel workbook, reachable; project lists that tie awards to funded projects; no personal data. |
+| 1 | TW-N4 | Official Gazette publication, reachable on gov.za; the Excel workbook on the archive host is disallowed until robots.txt returns HTTP 200. |
 | 2 | TW-N2 | Official, reachable HTML and PDF decisions from the Commission and the Tribunal; context for award concentration. |
 | 3 | TW-N3 | Official buyers, reachable hosts, but two are script shells; a survey of what a bot can see, no collector. |
 | 4 | TW-N1 | Refused (HTTP 403): shown as not bot-available; nothing proposed to get past it. |
 
 ## Bot-access notices on the DRAFT site
 
-Each source gets a `bot_access` record in the portal's source register, rewritten on every scheduled run by the bot itself: `source_id`, `url`, `state`, `http_status` (or `null`), `detail`, `checked_at` (ISO 8601 with the +02:00 offset). `state` is one of `reachable`, `refused` (an HTTP 4xx or a script challenge), `tls_failed` (verified TLS could not be established), `server_error` (an HTTP 5xx), `no_file_links` (page reachable, but it exposes no file link to a script) or `terms_restricted` (terms require permission). The DRAFT site renders a `Source availability` panel from these records. Any state other than `reachable` renders a visible note with the status code or failure, the date checked and the reason, in the wording below, and the data that source would have supplied is shown as `not available to the bot`, never as zero. Failing gate: the build fails if a proposed source has no `bot_access` record dated within 7 days, if a note is missing for a non-reachable state, or if any published figure traces to a source whose state is not `reachable`. A change of state is recorded automatically; going from `refused` to `reachable` does not connect the source, which still needs its own reviewed change.
+Each URL that this RFC uses gets a `bot_access` record in the portal's source register, rewritten on every scheduled run by the bot itself: `source_id`, `url`, `state`, `http_status` (or `null`), `detail`, `checked_at` (ISO 8601 with the +02:00 offset). A source may have more than one URL and more than one state: for Stats SA, the PDF release file is `reachable` and the HTML pages are `refused`, and those are separate records. `state` is one of `reachable`, `refused` (an HTTP 4xx or a script challenge), `tls_failed` (verified TLS could not be established), `server_error` (an HTTP 5xx), `robots_disallowed` (the host's `robots.txt` returns a 5xx, or a redirect that ends in a 5xx, and is treated as a full disallow under RFC 9309), `no_file_links` (page reachable, but it exposes no file link to a script) or `terms_restricted` (terms require permission). The DRAFT site renders a `Source availability` panel from these records. Notice and refusal texts on that panel are written by the bot from the current records on each run; they are not shipped as fixed copy in this RFC. The probe results quoted here were taken from one network on the dates given; a later run, or a run from another network, may differ, and the site shows the latest record. Any state other than `reachable` renders a visible note with the status code or failure, the date checked and the reason, and the data that URL would have supplied is shown as `not available to the bot`, never as zero. Failing gate: the build fails if a URL used by a proposed source has no `bot_access` record dated within 7 days, if a note is missing for a non-reachable URL, or if any published figure traces to a URL whose state is not `reachable`. A refused HTML page on the same host does not fail a figure taken from a reachable file at a different URL. A change of state is recorded automatically; going from `refused` to `reachable` does not connect the source, which still needs its own reviewed change.
 
 | Source | State | Checked | Note shown on the DRAFT site |
 |---|---|---|---|
 | CIDB registers (`registers.cidb.org.za`, TW-N1) | `refused` | 6 Dec 2026 03:57 (Africa/Johannesburg) | CIDB grade checks are unavailable on this site: the CIDB registers website refuses automated requests (HTTP 403 for the registers and for robots.txt). No workaround was tried. |
 | Eskom tender bulletin, SANRAL (TW-N3) | `no_file_links` | 5 Dec 2026, re-checked each run | The page was reachable but is a script shell that exposes no award list to a bot, so no award from this buyer is shown. |
+| `archive.treasury.gov.za` workbook | `robots_disallowed` | 6 Dec 2026 04:42 (Africa/Johannesburg) | The Treasury archive workbook is not used: `archive.treasury.gov.za/robots.txt` redirected to a page that returned HTTP 500, and under RFC 9309 a 5xx response for robots.txt means the host is disallowed. Figures come from the official Gazette PDF on gov.za, or stay `not available to the bot` if that PDF does not contain the table. The workbook will be fetched only if that host's robots.txt returns HTTP 200 and allows the path. |
 
 ## What changes, what stays
 
@@ -47,7 +48,7 @@ Each source gets a `bot_access` record in the portal's source register, rewritte
 
 ## How to read the cards
 
-Probe method for every card: HTTPS with TLS verification on, one request per URL, an identifying User-Agent (project name, site URL, privacy contact), `robots.txt` read for the host before any further request, no login, no paywall bypass, no header spoofing. Checked 5 Dec 2026, Africa/Johannesburg; the bot-access states in the notices table, the UNODC terms and every refusal were re-checked on 6 Dec 2026 (Africa/Johannesburg). Nothing was downloaded into this repository.
+Probe method for every card: HTTPS with TLS verification on, one request per URL, an identifying User-Agent (project name, site URL, privacy contact), `robots.txt` read for the host before any further request, no login, no paywall bypass, no header spoofing. Checked 5 Dec 2026, Africa/Johannesburg; the bot-access states in the notices table and every refusal were re-checked on 6 Dec 2026 (Africa/Johannesburg). All probes in this RFC were made from one network. Nothing was downloaded into this repository.
 
 Status vocabulary: `Proposed` (reachable by a bot; nothing wired); `Not bot-available` (a bot cannot reach it today: the card gives the exact state and the site shows it; the card is kept only so the gap is visible, and no step is proposed to get past it); `Terms-restricted` (reachable, but its terms require permission, so data stays masked). A card never states a licence it did not read: where a terms page was not readable, the card says so and the bot fetches and stores the terms text itself in Phase 1 (URL, date, hash).
 
@@ -89,7 +90,7 @@ Status vocabulary: `Proposed` (reachable by a bot; nothing wired); `Not bot-avai
 | robots.txt and terms checked (5 Dec 2026) | `www.compcom.co.za/robots.txt` HTTP 200, `User-agent: *`, Disallow `/wp-admin/` only. `www.comptrib.co.za/robots.txt` HTTP 200, `User-agent: *`, Disallow `/admin/` and `/login/`. Paths needed are allowed. |
 | Bot access on the DRAFT site (6 Dec 2026) | `reachable`: HTTP 200, TLS verified, `robots.txt` allows the path (checked 5 Dec 2026; the bot re-checks on every run and rewrites the record). |
 | Refresh cadence | Event driven. Check weekly. |
-| POPIA exposure | Companies only in the usual case. Decisions may name individual managers or witnesses; none is extracted. Cited by case number, date, company and sector. |
+| POPIA exposure | Companies only in the usual case. Decisions may name individual managers or witnesses; none is extracted. Cited by case number, date, company and sector. Failing gate: the build fails if a published TW-N2 or TW-N3 extract contains a natural-person name. |
 | Effort | M |
 | Risk | Medium. Matching by company name is weak without a registration number (the existing CIPC finding: awards carry almost no registration numbers). Name matches are `candidate` only. A settlement is not an admission of anything beyond its terms. |
 | Status | Proposed (RFC only; not ingested; needs source-reviewer approval and an owner GO per phase) |
@@ -114,17 +115,17 @@ Status vocabulary: `Proposed` (reachable by a bot; nothing wired); `Not bot-avai
 
 | Field | Value |
 |---|---|
-| URL | https://archive.treasury.gov.za/documents/National%20Budget/2026/2026%20Division%20of%20Revenue%20Bill%20Schedules%20in%20Excel%20format.xlsm (HTTP 200, 4,383,394 bytes). The workbook has sheets `MIG and WSIG Breakdown`, `RBIG Project List`, `Schedule 5B`, `Schedule 6B` and one tab per province. The 2026 allocations were also published in the Government Gazette (https://www.gov.za/documents/notices/division-revenue-publication-allocations-25-sep-2026) |
+| URL | Gazette publication (the copy used while the archive host is disallowed): https://www.gov.za/documents/notices/division-revenue-publication-allocations-25-sep-2026, file https://www.gov.za/sites/default/files/gcis_document/202609/55452gon7969.pdf (application/pdf, 323,574 bytes, reachable 6 Dec 2026). Archive workbook (not fetched while robots.txt is disallowed): https://archive.treasury.gov.za/documents/National%20Budget/2026/2026%20Division%20of%20Revenue%20Bill%20Schedules%20in%20Excel%20format.xlsm (HTTP 200, 4,383,394 bytes when previously retrieved; sheets `MIG and WSIG Breakdown`, `RBIG Project List`, `Schedule 5B`, `Schedule 6B` and one tab per province). |
 | What it adds | Funded projects by municipality (for the infrastructure grants) that a tender award can be matched to: "was this award for a project the DoRA funded, in this municipality, in this year?" The cross-link to PublicFunds `DoRA` work (CHG-2026-090) uses the same file; TenderWatch reads only the project lists. |
 | Licence / terms of reuse | Official legislative schedule (also Gazette-published). The Copyright Act 98 of 1978 section 12(8) removes copyright in official texts of a legislative nature; the source reviewers confirm in review that this applies to the workbook, and the bot stores the Treasury site terms text in Phase 0. |
-| Access method | Direct file download of the Excel workbook. No API. |
-| robots.txt and terms checked (5 Dec 2026) | `www.treasury.gov.za/robots.txt` HTTP 200, `User-agent: *`, Disallow `/_layouts/`, `/_vti_bin/`, `/_catalogs/` only. `archive.treasury.gov.za/robots.txt` returned HTTP 500 on 5 Dec 2026 (not readable); the file is a plain public document link. |
-| Bot access on the DRAFT site (6 Dec 2026) | `reachable`: HTTP 200, TLS verified, `robots.txt` allows the path (checked 5 Dec 2026; `archive.treasury.gov.za/robots.txt` returned HTTP 500, not read; the bot re-checks on every run and rewrites the record). The workbook returned HTTP 200. |
+| Access method | The bot does not fetch the Excel workbook from `archive.treasury.gov.za` while that host's `robots.txt` is disallowed. The official Gazette publication is used instead: https://www.gov.za/documents/notices/division-revenue-publication-allocations-25-sep-2026, file https://www.gov.za/sites/default/files/gcis_document/202609/55452gon7969.pdf (application/pdf, 323,574 bytes, confirmed reachable 6 Dec 2026 04:42, Africa/Johannesburg). Phase 1 is gated: a workbook or schedule is fetched only from a host whose `robots.txt` returns HTTP 200 and allows the path. If the Gazette PDF does not contain a table this card needs, that field stays `not available to the bot` until such a host is available. If a workbook is later fetched, it is read with a data-only reader and macros are never executed. No API. |
+| robots.txt and terms checked (5 Dec 2026, re-checked 6 Dec 2026 04:42) | `www.treasury.gov.za/robots.txt` HTTP 200, `User-agent: *`, Disallow `/_layouts/`, `/_vti_bin/`, `/_catalogs/` only. `archive.treasury.gov.za/robots.txt` was HTTP 500 on 5 Dec 2026. On 6 Dec 2026 04:42 (Africa/Johannesburg) it redirected to `http://www.treasury.gov.za/default.aspx`, which returned HTTP 500. Under RFC 9309 a 5xx response for `robots.txt` means that host is disallowed. The 2026 document pages on `www.treasury.gov.za` redirect to the archive host, so they are not a separate allowed copy. `www.gov.za/robots.txt` HTTP 200, `User-agent: *`, Disallow only `/core/`, `/profiles/`, admin and README paths: the Gazette path is allowed. |
+| Bot access on the DRAFT site (6 Dec 2026) | `robots_disallowed` for the archive workbook and landing-page URLs (`robots.txt` redirected to HTTP 500, 6 Dec 2026 04:42, Africa/Johannesburg). `reachable` for the Gazette PDF on gov.za. The site shows both records. The Excel file is not used while the archive host is disallowed. |
 | Refresh cadence | Annual with Gazette amendments (check weekly August to October). |
 | POPIA exposure | None. Municipalities, projects and grants only. |
 | Effort | M |
 | Risk | Medium. Project names are free text and change between bills; matching is `candidate` only, with the municipality code and the year. |
-| Status | Proposed (RFC only; not ingested; needs source-reviewer approval and an owner GO per phase) |
+| Status | Proposed via the Gazette copy (the archive workbook is `robots_disallowed` until robots.txt returns HTTP 200) |
 
 ## Completeness check (expected universe and row counts)
 
@@ -133,7 +134,7 @@ Per the 26 Nov 2026 lesson, a source is not done until its output is compared wi
 | Source | Expected universe | Expected rows or counts | Check that must fail the build |
 |---|---|---|---|
 | TW-N1 | Every award row in the register that names a construction supplier | State `refused`: every award shows `not available to the bot` | The coverage ratio (looked up over eligible awards) is printed as 0 of N with its date; no result is invented where access is refused |
-| TW-N2 | Every case on the Commission and Tribunal listings that mentions tendering | Case count from each listing against decisions fetched | Counts printed; a listed case not fetched stays `not fetched` |
+| TW-N2 | Every case on the Commission and Tribunal listings that mentions tendering | Case count from each listing against decisions fetched; no natural-person name in a published extract | Counts printed; a listed case not fetched stays `not fetched`; the build fails if a published extract contains a natural-person name |
 | TW-N3 | Eskom, Transnet and SANRAL, each | One row per entity: `awards published`, `bulletin only` or `nothing found`, with the date | All three entities appear; none is silently dropped |
 | TW-N4 | Every municipality in the reconciled municipal set (257 is the widely published figure, not read from a primary file here; to be set from the MDB file under RFC-WD-004) that appears on `MIG and WSIG Breakdown` or `RBIG Project List` | One row per grant line | Every municipality code resolves to the shared key; unresolved lines are listed |
 
@@ -141,8 +142,8 @@ Across the RFC: TenderWatch's existing rule stands that a match on name alone is
 
 ## POPIA
 
-TW-N1 is the high-exposure card: sole proprietors appear in the Register of Contractors. The one-person-business masking rule (CHG-2026-075 in the sister data repository, applied here) applies: no natural-person contractor name or identifier is published; only juristic names, grade, class and counts. TW-N2 and TW-N3 are juristic. TW-N4 holds no personal data. **POPIA verdict for this RFC text: PASS (no personal information in the file).** The POPIA reviewer's review is required for this pull request and before any phase that touches TW-N1.
-
+TW-N1 is the high-exposure card: sole proprietors appear in the Register of Contractors. The one-person-business masking rule (CHG-2026-075 in the sister data repository, applied here) applies: no natural-person contractor name or identifier is published; only juristic names, grade, class and counts. TW-N2 and TW-N3 are juristic; a failing gate rejects a natural-person name in a published extract. TW-N4 holds municipalities, projects and grants; a natural-person name in a free-text project title is a candidate for masking. **POPIA verdict for this RFC text: PASS (no personal information in the file).** The POPIA reviewer's review is required for this pull request and before any phase that touches TW-N1.
+ New pages built from these sources inherit the existing site-wide POPIA footers (errors and omissions excepted, a link to the method page, the address `privacy@grokforum.site`, and the promise that confirmed errors will be retracted). An unmasking, or a name published in error, is a confirmed error and is retracted through that address. This RFC does not rely on section 7(2) of POPIA. An implementing pull request must state a lawful basis other than section 7(2) and must not rely on section 7(2). Public office-bearers and official aggregate statistics may be processed, with the masking and minimisation in the cards, on the basis that the source itself made the public-role information public.
 ## Considered, not proposed
 
 - **CIPC company searches**: paid or login only, as recorded in CHG-TW-020.
@@ -155,7 +156,7 @@ TW-N1 is the high-exposure card: sole proprietors appear in the Register of Cont
 | Phase | Content | New hosts or pins? |
 |---|---|---|
 | 0 | The bot fetches and stores the terms pages it can reach (URL, date, hash), writes a `bot_access` record and the DRAFT-site notice for every card, and ingests no data; reviewers approve or decline each card from those records; the POPIA reviewer reviews masking | None |
-| 1 | TW-N4: grant project list extract with the shared municipal key and a count gate | Pin the workbook by size and SHA-256; archive host |
+| 1 | TW-N4: grant project list extract from the Gazette PDF (or from a workbook only if that host's robots.txt returns HTTP 200), with the shared municipal key and a count gate | Pin the Gazette PDF by size and SHA-256; `www.gov.za` |
 | 2 | TW-N2: case list as context rows, `candidate` matches only | `www.compcom.co.za`, `www.comptrib.co.za` |
 | 3 | TW-N3 survey result recorded in the register; a collector only after a separate RFC | Depends on survey |
 | 4 | TW-N1: the refusal notice only, rechecked each run; no loader unless the state becomes `reachable` and a separate RFC is approved | None |
@@ -168,6 +169,7 @@ TW-N1 is the high-exposure card: sole proprietors appear in the Register of Cont
 - The completeness section names a universe and a count for every proposed source.
 - No file other than this RFC and one STATUS row changes.
 - No step in any phase needs a person to send, ask, request, export, drop or type a value.
+- Typed expected-value files are test fixtures only, compared with values the bot extracted; no person types a published value.
 
 ## Decisions applied and what is still open
 
@@ -180,7 +182,7 @@ Still open (a page-design choice, not a data step): should a settled bid-rigging
 
 ## Seen, not touched
 
-- `archive.treasury.gov.za/robots.txt` returned HTTP 500 and `tenderbulletin.eskom.co.za/robots.txt` returned a script shell on 5 Dec 2026; neither was interpreted as permission or refusal.
+- `archive.treasury.gov.za/robots.txt` returned HTTP 500 on 5 Dec 2026 and, on 6 Dec 2026 04:42 (Africa/Johannesburg), redirected to a page that returned HTTP 500; under RFC 9309 that host is disallowed, and the workbook is not fetched. `tenderbulletin.eskom.co.za/robots.txt` returned a script shell on 5 Dec 2026; not interpreted as permission or refusal.
 - `registers.cidb.org.za` returns HTTP 403 to a scripted request with an identifying agent (re-checked 6 Dec 2026); no workaround was tried.
 
 ## Approval

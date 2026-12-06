@@ -120,8 +120,8 @@ def test_held_national_row_has_no_city_citation_and_pages_say_national():
     assert "This draft covers 2 buyers" in idx and "eTenders alone" in idx
     assert "Buyers beyond the City of Cape Town" in site.render_method(m, etenders_retrieved="2026-10-19")
     city_only = site.build_rows([rows[1]])
-    assert "This draft covers one buyer, the City of Cape Town" in site.render_index(city_only, etenders_retrieved="x")
-    assert "Buyers beyond" not in site.render_method(city_only, etenders_retrieved="x")
+    assert "This draft covers one buyer, the City of Cape Town" in site.render_index(city_only, etenders_retrieved="2026-10-19")
+    assert "Buyers beyond" not in site.render_method(city_only, etenders_retrieved="2026-10-19")
 
 
 def test_pending_names_shown_elsewhere_exempts_only_plain_pending():

@@ -38,13 +38,40 @@ STAGING = ROOT / "data" / "local" / "site-build"
 SAST = timezone(timedelta(hours=2), "SAST")
 CSV_FIELDS = ["date_sast", "started_sast", "finished_sast", "trigger", "branch", "repo_head", "refresh", "build",
               "gate", "tracked_clean", "publish", "check_live", "check_live_failed", "content_sha256", "result"]
-SITE_KEEP = {"CNAME", "README.md", ".git"}
+SITE_KEEP = {"CNAME", "README.md", ".git", "LICENSE", "LICENSE-DATA", "COMMERCIAL.md", "changes", "_config.yml"}
+# Publish copies only MANAGED_FILES and must not delete SITE_KEEP paths (especially changes/).
 
 Runner = Callable[..., subprocess.CompletedProcess]
 
 
 class PublishRefused(RuntimeError):
     pass
+
+
+def snapshot_site_keep(site_dir: Path) -> dict[str, dict[str, bytes]]:
+    """Byte contents of existing SITE_KEEP files, including files under keep directories."""
+    snap: dict[str, dict[str, bytes]] = {}
+    for name in SITE_KEEP:
+        root = site_dir / name
+        files: dict[str, bytes] = {}
+        if root.is_file():
+            files[name] = root.read_bytes()
+        elif root.is_dir():
+            for path in root.rglob("*"):
+                if path.is_file():
+                    files[path.relative_to(site_dir).as_posix()] = path.read_bytes()
+        if files:
+            snap[name] = files
+    return snap
+
+
+def assert_site_keep(site_dir: Path, snap: dict[str, dict[str, bytes]]) -> None:
+    """Refuse the publish if a SITE_KEEP path was removed or rewritten."""
+    for files in snap.values():
+        for rel, data in files.items():
+            path = site_dir / rel
+            if not path.is_file() or path.read_bytes() != data:
+                raise PublishRefused(f"publish must not modify {rel}")
 
 
 def load_config(path: Path = CONFIG) -> dict:
@@ -107,10 +134,12 @@ def publish_to_site(staging: Path, site_dir: Path, cfg: dict, publish_flag: bool
     if _git(["rev-list", "origin/main..main"], site_dir, run):
         raise PublishRefused("site checkout main has commits not on origin/main")
     from tw.site import MANAGED_FILES
+    kept = snapshot_site_keep(site_dir)
     for rel in MANAGED_FILES:
         dst = site_dir / rel
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(staging / rel, dst)
+    assert_site_keep(site_dir, kept)
     _git(["add", "--", *MANAGED_FILES], site_dir, run)
     if not _git(["status", "--porcelain"], site_dir, run):
         return "unchanged"

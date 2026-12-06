@@ -1,6 +1,9 @@
 """CHG-TW-006: DRAFT register site build. Invented names only; no real supplier or person."""
 from __future__ import annotations
 
+import hashlib
+import subprocess
+import html
 import json
 import re
 from pathlib import Path
@@ -143,7 +146,7 @@ def test_masked_rows_carry_no_identifying_detail():
 
 
 def test_label_reported_is_always_written_unconfirmed(tmp_path: Path):
-    site.build_site(fixture_rows(), tmp_path)
+    site.build_site(fixture_rows(), tmp_path, etenders_retrieved="2026-10-19")
     assert scan_wording(public_files(tmp_path), tmp_path) == []
     text = (tmp_path / "index.html").read_text(encoding="utf-8")
     assert "Reported, Unconfirmed" in text
@@ -167,7 +170,7 @@ def test_i1_indicator_counts_per_financial_year():
 # --- pages -----------------------------------------------------------------
 
 def test_every_page_has_draft_noindex_privacy_csp(tmp_path: Path):
-    site.build_site(fixture_rows(), tmp_path)
+    site.build_site(fixture_rows(), tmp_path, etenders_retrieved="2026-10-19")
     pages = sorted(tmp_path.rglob("*.html"))
     assert {p.relative_to(tmp_path).as_posix() for p in pages} == {
         "index.html", "method/index.html", "method/registration-numbers/index.html", "privacy/index.html", "404.html"}
@@ -176,9 +179,11 @@ def test_every_page_has_draft_noindex_privacy_csp(tmp_path: Path):
         assert '<meta name="robots" content="noindex, nofollow">' in t, p
         assert "<strong>DRAFT.</strong>" in t and "<title>DRAFT · " in t, p
         assert 'href="/privacy/"' in t, p
-        assert 'http-equiv="Content-Security-Policy"' in t and "script-src" not in t.split("Content-Security-Policy")[0], p
+        assert 'http-equiv="Content-Security-Policy"' in t and "script-src 'self'" in t, p
         assert '<link rel="icon" href="data:,">' in t, p
-        assert "<script" not in t, p
+        assert t.count("<script") == 1 and '<script src="/health-line.js" defer></script>' in t, p
+        assert 'data-refreshed="2026-10-19T00:00:00+02:00"' in t, p
+        assert "19 October 2026, 00:00 SAST" in t, p
         assert 'href="https://watch.grokforum.site/"' in t, p
         assert "Part of the Watch network — watch.grokforum.site" in t, p
         assert 'href="https://watch.grokforum.site/?"' not in t, p
@@ -194,7 +199,7 @@ def test_every_page_has_draft_noindex_privacy_csp(tmp_path: Path):
     assert "its buyer and the award value shown on the row" in priv  # masked rows have no tender reference
     assert "https://inforegulator.org.za/" in priv
     csp = (
-        "default-src 'none'; style-src 'unsafe-inline'; "
+        "default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; "
         "img-src 'self' data: https://grokforum.goatcounter.com; "
         "base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
     )
@@ -207,11 +212,13 @@ def test_every_page_has_draft_noindex_privacy_csp(tmp_path: Path):
     assert f'src="{badge}" alt="Views for this page"' in home
     assert "count.js" not in home
     assert "gc.zgo.at" not in home
-    assert "<script" not in home
+    assert home.count("<script") == 1
     assert "no analytics" not in priv.lower()
     assert "no trackers" not in priv.lower()
     assert "The visible badge is fetched from GoatCounter on each home-page view" in priv
-    assert "no scripts" in priv.lower() or "no scripts" in priv
+    assert "one self-hosted script that only shows how fresh the page is; it makes no network calls and sets no cookies or storage; the date shows without it." in priv
+    assert "without it.." not in priv
+    assert "no cookies" in priv
     for rel in (
         "method/index.html",
         "method/registration-numbers/index.html",
@@ -223,12 +230,12 @@ def test_every_page_has_draft_noindex_privacy_csp(tmp_path: Path):
         assert "goatcounter.com/count" not in t, rel
         assert "goatcounter.com/counter" not in t, rel
         assert "count.js" not in t, rel
-        assert "<script" not in t, rel
+        assert t.count("<script") == 1 and '<script src="/health-line.js" defer></script>' in t, rel
 
 
 def test_registration_numbers_page_is_intended_policy(tmp_path: Path):
     """CHG-TW-016: explainer page plus the method-page note; no live reg-number field is claimed."""
-    site.build_site(fixture_rows(), tmp_path)
+    site.build_site(fixture_rows(), tmp_path, etenders_retrieved="2026-10-19")
     page = (tmp_path / "method" / "registration-numbers" / "index.html").read_text(encoding="utf-8")
     method = (tmp_path / "method" / "index.html").read_text(encoding="utf-8")
     assert '<meta name="robots" content="noindex, nofollow">' in page
@@ -294,7 +301,7 @@ def test_unknown_status_fails_closed():
 
 def test_scans_pass_on_clean_build(tmp_path: Path):
     rows = fixture_rows()
-    site.build_site(rows, tmp_path)
+    site.build_site(rows, tmp_path, etenders_retrieved="2026-10-19")
     model = site.build_rows(rows)
     withheld = {"Testfield Qwerty (Pty) Ltd", "R Qwertane and Associates", "QWERTANE ZEPHYR SYSTEMS", "Mismatchia Trading"}
     res = run_all(tmp_path, withheld=withheld, all_names={r["supplier_name"] for r in rows},
@@ -426,7 +433,7 @@ def test_hold_masks_a_confirmed_row(tmp_path: Path, one_hold_minimum):
     assert d["tender_reference"] == "" and d["ocds_id"] == "" and d["supplier_label"] is None
     assert d["year_cell"] == site.YEAR_UNKNOWN
     out = tmp_path / "site"
-    site.build_site(rows, out)
+    site.build_site(rows, out, etenders_retrieved="2026-10-19")
     text = "".join(p.read_text(encoding="utf-8", errors="ignore") for p in out.rglob("*") if p.is_file())
     assert "Harbour Lights" not in text and "4Q/2025/26" not in text and "ocds-fx-4" not in text
 
@@ -575,3 +582,96 @@ def test_generic_words_file_loads_letters_lowercased(tmp_path: Path):
     p = tmp_path / "generic_words.txt"
     p.write_text("# comment\nTransport\n  electrical  \n\n", encoding="utf-8")
     assert site_build.load_generic_words(p) == frozenset({"transport", "electrical"})
+
+
+HEALTH_LINE_JS_SHA256 = "b6f3f7f30ad5c41b2cbf55419af9a39d817b943b4c1fd55ea717907629a00b94"
+
+LIMITED_JS_BAN = (
+    "fetch(",
+    "XMLHttpRequest",
+    "WebSocket",
+    "sendBeacon",
+    "localStorage",
+    "sessionStorage",
+    "indexedDB",
+    "document.cookie",
+    "cookieStore",
+    "import(",
+)
+
+
+def _visible(markup: str) -> str:
+    text = re.sub(r"<script\b[^>]*>.*?</script>", " ", markup, flags=re.I | re.S)
+    text = re.sub(r"<style\b[^>]*>.*?</style>", " ", text, flags=re.I | re.S)
+    text = re.sub(r"<[^>]+>", " ", text)
+    return html.unescape(re.sub(r"\s+", " ", text)).strip()
+
+
+def test_health_line_js_is_limited(tmp_path: Path) -> None:
+    """Exactly one self-hosted JS file; no network, cookies or storage; date visible with JS off."""
+    site.build_site(fixture_rows(), tmp_path, etenders_retrieved="2026-10-19")
+    js_files = sorted(p.relative_to(tmp_path).as_posix() for p in tmp_path.rglob("*.js") if p.is_file())
+    assert js_files == ["health-line.js"]
+    js_bytes = (tmp_path / "health-line.js").read_bytes()
+    assert hashlib.sha256(js_bytes).hexdigest() == HEALTH_LINE_JS_SHA256
+    js = js_bytes.decode("utf-8")
+    for token in LIMITED_JS_BAN:
+        assert token not in js, token
+    assert "https://" not in js
+    for path in tmp_path.rglob("*.html"):
+        page = path.read_text(encoding="utf-8")
+        assert page.lower().count("<script") == 1, path
+        assert 'src="/health-line.js"' in page
+        vis = _visible(page)
+        assert "Data last refreshed" in vis, path
+        times = re.findall(r"<time\b[^>]*>(.*?)</time>", page, flags=re.I | re.S)
+        assert times, path
+        for stamp in times:
+            stamp = html.unescape(re.sub(r"<[^>]+>", "", stamp)).strip()
+            if "SAST" in stamp:
+                assert stamp in vis, (path, stamp)
+
+def test_health_line_is_weekly_with_eight_day_grace():
+    from tw import health_line as H
+    when = H.from_retrieved("2026-10-19")
+    html = H.markup(when)
+    assert H.CADENCE == "weekly"
+    assert H.GRACE_HOURS == 24
+    assert 'data-cadence="weekly"' in html
+    assert 'data-grace-hours="24"' in html
+    assert "Expected every Friday." in html
+
+
+def test_weekly_cadence_goes_amber_after_eight_days(tmp_path: Path):
+    js = Path(__file__).resolve().parents[1] / "tw" / "health-line.js"
+    runner = tmp_path / "run.js"
+    runner.write_text(
+        """
+const fs = require("fs");
+const vm = require("vm");
+const context = { window: {}, document: undefined, globalThis: undefined };
+context.window = context;
+vm.createContext(context);
+vm.runInContext(fs.readFileSync(process.argv[2], "utf8"), context);
+const H = context.WatchHealthLine;
+const stamp = new Date("2026-12-04T14:00:00+02:00");
+const cases = [
+  ["same Friday 14:00", new Date("2026-12-04T14:00:00+02:00"), false],
+  ["next Friday 14:00", new Date("2026-12-11T14:00:00+02:00"), false],
+  ["Saturday 13:59:59, day 8", new Date("2026-12-12T13:59:59+02:00"), false],
+  ["Saturday 14:00, after 8 days", new Date("2026-12-12T14:00:00+02:00"), true],
+];
+for (const [name, now, want] of cases) {
+  const got = H.isStale(stamp, "weekly", 14, 24, now);
+  if (got !== want) {
+    console.error(name, "got", got, "want", want);
+    process.exit(1);
+  }
+}
+console.log("ok");
+""",
+        encoding="utf-8",
+    )
+    result = subprocess.run(["node", str(runner), str(js)], check=False, capture_output=True, text=True, timeout=15)
+    assert result.returncode == 0, result.stderr or result.stdout
+    assert "ok" in result.stdout

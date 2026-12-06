@@ -38,7 +38,7 @@ STAGING = ROOT / "data" / "local" / "site-build"
 SAST = timezone(timedelta(hours=2), "SAST")
 CSV_FIELDS = ["date_sast", "started_sast", "finished_sast", "trigger", "branch", "repo_head", "refresh", "build",
               "gate", "tracked_clean", "publish", "check_live", "check_live_failed", "content_sha256", "result"]
-SITE_KEEP = {"CNAME", "README.md", ".git", "LICENSE", "LICENSE-DATA", "COMMERCIAL.md", "changes"}
+SITE_KEEP = {"CNAME", "README.md", ".git", "LICENSE", "LICENSE-DATA", "COMMERCIAL.md", "changes", "_config.yml"}
 # Publish copies only MANAGED_FILES and must not delete SITE_KEEP paths (especially changes/).
 
 Runner = Callable[..., subprocess.CompletedProcess]

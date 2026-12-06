@@ -61,3 +61,8 @@ Owner ruling: leave the health-line script for now if use stays limited. Visitor
 ## Follow-up (6 Dec 2026, wording typo)
 
 The privacy sentence had a double period after "without it". It now uses a single period. Tests fail if the typo returns.
+
+## Follow-up (6 Dec 2026, script pin)
+
+Tests now pin the sha256 of `health-line.js` (`13b0de885e0c6d225c07789da19987e960b9334fb62203344ffebf167d85c7e4`) so any change to the script fails the tests.
+Publish `SITE_KEEP` now includes `_config.yml`, so a later publish must not remove the site repo's Jekyll config that excludes `tests/`.

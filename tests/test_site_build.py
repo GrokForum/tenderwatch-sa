@@ -1,6 +1,7 @@
 """CHG-TW-006: DRAFT register site build. Invented names only; no real supplier or person."""
 from __future__ import annotations
 
+import hashlib
 import html
 import json
 import re
@@ -582,6 +583,8 @@ def test_generic_words_file_loads_letters_lowercased(tmp_path: Path):
     assert site_build.load_generic_words(p) == frozenset({"transport", "electrical"})
 
 
+HEALTH_LINE_JS_SHA256 = "13b0de885e0c6d225c07789da19987e960b9334fb62203344ffebf167d85c7e4"
+
 LIMITED_JS_BAN = (
     "fetch(",
     "XMLHttpRequest",
@@ -608,7 +611,9 @@ def test_health_line_js_is_limited(tmp_path: Path) -> None:
     site.build_site(fixture_rows(), tmp_path, etenders_retrieved="2026-10-19")
     js_files = sorted(p.relative_to(tmp_path).as_posix() for p in tmp_path.rglob("*.js") if p.is_file())
     assert js_files == ["health-line.js"]
-    js = (tmp_path / "health-line.js").read_text(encoding="utf-8")
+    js_bytes = (tmp_path / "health-line.js").read_bytes()
+    assert hashlib.sha256(js_bytes).hexdigest() == HEALTH_LINE_JS_SHA256
+    js = js_bytes.decode("utf-8")
     for token in LIMITED_JS_BAN:
         assert token not in js, token
     assert "https://" not in js

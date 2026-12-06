@@ -475,5 +475,6 @@ def test_publish_to_site_consults_site_keep(tmp_path: Path, monkeypatch: pytest.
     assert status.startswith("published")
     assert calls == ["snap", "assert"]
     assert "changes" in nightly.SITE_KEEP
+    assert "_config.yml" in nightly.SITE_KEEP
     assert (site_dir / "changes" / "RFC-KEEP.md").read_text(encoding="utf-8") == "SITE CHANGES TOKEN-CHANGES\n"
 

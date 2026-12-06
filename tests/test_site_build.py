@@ -215,6 +215,7 @@ def test_every_page_has_draft_noindex_privacy_csp(tmp_path: Path):
     assert "no trackers" not in priv.lower()
     assert "The visible badge is fetched from GoatCounter on each home-page view" in priv
     assert "one self-hosted script that only shows how fresh the page is; it makes no network calls and sets no cookies or storage; the date shows without it." in priv
+    assert "without it.." not in priv
     assert "no cookies" in priv
     for rel in (
         "method/index.html",

@@ -1,6 +1,7 @@
 """CHG-TW-006: DRAFT register site build. Invented names only; no real supplier or person."""
 from __future__ import annotations
 
+import html
 import json
 import re
 from pathlib import Path
@@ -213,7 +214,7 @@ def test_every_page_has_draft_noindex_privacy_csp(tmp_path: Path):
     assert "no analytics" not in priv.lower()
     assert "no trackers" not in priv.lower()
     assert "The visible badge is fetched from GoatCounter on each home-page view" in priv
-    assert "same-origin script" in priv and "no network calls" in priv
+    assert "one self-hosted script that only shows how fresh the page is; it makes no network calls and sets no cookies or storage; the date shows without it." in priv
     assert "no cookies" in priv
     for rel in (
         "method/index.html",
@@ -578,3 +579,47 @@ def test_generic_words_file_loads_letters_lowercased(tmp_path: Path):
     p = tmp_path / "generic_words.txt"
     p.write_text("# comment\nTransport\n  electrical  \n\n", encoding="utf-8")
     assert site_build.load_generic_words(p) == frozenset({"transport", "electrical"})
+
+
+LIMITED_JS_BAN = (
+    "fetch(",
+    "XMLHttpRequest",
+    "WebSocket",
+    "sendBeacon",
+    "localStorage",
+    "sessionStorage",
+    "indexedDB",
+    "document.cookie",
+    "cookieStore",
+    "import(",
+)
+
+
+def _visible(markup: str) -> str:
+    text = re.sub(r"<script\b[^>]*>.*?</script>", " ", markup, flags=re.I | re.S)
+    text = re.sub(r"<style\b[^>]*>.*?</style>", " ", text, flags=re.I | re.S)
+    text = re.sub(r"<[^>]+>", " ", text)
+    return html.unescape(re.sub(r"\s+", " ", text)).strip()
+
+
+def test_health_line_js_is_limited(tmp_path: Path) -> None:
+    """Exactly one self-hosted JS file; no network, cookies or storage; date visible with JS off."""
+    site.build_site(fixture_rows(), tmp_path, etenders_retrieved="2026-10-19")
+    js_files = sorted(p.relative_to(tmp_path).as_posix() for p in tmp_path.rglob("*.js") if p.is_file())
+    assert js_files == ["health-line.js"]
+    js = (tmp_path / "health-line.js").read_text(encoding="utf-8")
+    for token in LIMITED_JS_BAN:
+        assert token not in js, token
+    assert "https://" not in js
+    for path in tmp_path.rglob("*.html"):
+        page = path.read_text(encoding="utf-8")
+        assert page.lower().count("<script") == 1, path
+        assert 'src="/health-line.js"' in page
+        vis = _visible(page)
+        assert "Data last refreshed" in vis, path
+        times = re.findall(r"<time\b[^>]*>(.*?)</time>", page, flags=re.I | re.S)
+        assert times, path
+        for stamp in times:
+            stamp = html.unescape(re.sub(r"<[^>]+>", "", stamp)).strip()
+            if "SAST" in stamp:
+                assert stamp in vis, (path, stamp)

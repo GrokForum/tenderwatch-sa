@@ -52,3 +52,7 @@ Git. Leave the branch unmerged, or revert the merge, or check out `9bbd8a05453be
 ## Sign-off
 
 Merge to `main`, and any later publish, each require a named owner GO on a reviewed head. This RFC does not itself grant either.
+
+## Follow-up (6 Dec 2026)
+
+Owner ruling: leave the health-line script for now if use stays limited. Visitor-facing wording is: one self-hosted script that only shows how fresh the page is; it makes no network calls and sets no cookies or storage; the date shows without it. Tests fail if a second JS file is added (except CrimeWatch's existing map and daily-sweep scripts), if the script makes network calls or sets cookies or storage, or if the stamped date is not visible as plain text with JS off. A later RFC will describe a server-side heartbeat that can retire the script.

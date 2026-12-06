@@ -48,6 +48,9 @@
     if (cadence === "nightly") {
       return new Date(refreshed.getTime() + DAY_MS + graceMs);
     }
+    if (cadence === "weekly") {
+      return new Date(refreshed.getTime() + 7 * DAY_MS + graceMs);
+    }
     if (cadence === "weekday-daily") {
       var parts = sastParts(refreshed);
       var next = nextWeekdayParts(parts.year, parts.month, parts.day);
@@ -73,7 +76,7 @@
     el.classList.remove("health-line--stale", "health-line--ok");
     if (isStale(refreshed, cadence, dueHour, graceHours, now)) {
       el.classList.add("health-line--stale");
-    } else if (cadence === "nightly" || cadence === "weekday-daily") {
+    } else if (cadence === "nightly" || cadence === "weekly" || cadence === "weekday-daily") {
       el.classList.add("health-line--ok");
     }
   }

@@ -85,7 +85,7 @@ def load_config(path: Path = CONFIG) -> dict:
 
 
 PUBLISHER_NAME = "TenderWatch publisher"
-PUBLISHER_EMAIL = "noreply@grokforum.site"
+PUBLISHER_EMAIL = "319833888+GrokForum@users.noreply.github.com"
 
 
 def _git(args: list[str], cwd: Path, run: Runner = subprocess.run, check: bool = True) -> str:

@@ -5,9 +5,9 @@ from datetime import date, datetime, timezone, timedelta
 from html import escape as e
 
 SAST = timezone(timedelta(hours=2))
-CADENCE = "nightly"
-GRACE_HOURS = 6
-EXPECTED_TEXT = "Expected every night."
+CADENCE = "weekly"
+GRACE_HOURS = 24
+EXPECTED_TEXT = "Expected every Friday."
 STALE_NOTE = "This is past the expected refresh."
 SCRIPT_SRC = "/health-line.js"
 

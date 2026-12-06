@@ -1,4 +1,4 @@
-# CHG-TW-025 — Next data sources for TenderWatch SA: grant project lists, bid-rigging outcomes, state-owned entity awards and the CIDB refusal
+# CHG-TW-026 — Next data sources for TenderWatch SA: grant project lists, bid-rigging outcomes, state-owned entity awards and the CIDB refusal
 
 **Status:** DRAFT (RFC only). Branch `rfc/CHG-TW-023-next-sources`. Draft pull request open for review. Not merged. Merge needs two plain PASS verdicts on the same head and the owner's GO. Where a source can expose a private person, the POPIA reviewer must also pass it.
 **Environment:** DEV. Documentation only: this RFC file and one STATUS row. It adds no host, dataset, pin, collector or code, and it changes no built page, workflow, robots file, CNAME or setting. It does not point at a production host, database, mailbox or DNS.
@@ -6,7 +6,7 @@
 **Date:** 5 Dec 2026 (Africa/Johannesburg)
 **Repo:** https://github.com/GrokForum/tenderwatch-sa (PUBLIC).
 **Owner ask:** owner GO `t1077u`, 5 Dec 2026, relayed by the orchestrator: draft the next data-source RFC for this portal. Standing mandate (2 Dec 2026): the portals keep growing, with new public sources and a complete record, until they cannot grow further. Owner decisions `t1119u`, 6 Dec 2026 (03:51, Africa/Johannesburg), applied in this revision: use the best source order; flag and mask UNODC data if its terms require permission; mark on the site why a source is not bot-available; show refusals; this is not a manual-intervention exercise.
-**Numbering:** `CHG-TW-025` is the next free id on `origin/main` (023 and 024 are taken by merged changes). This draft was first opened as `CHG-TW-023`; it is renumbered here and the branch name keeps the old number. It is provisional if another open pull request takes `CHG-TW-025` first.
+**Numbering:** `CHG-TW-026` is the next free id on `origin/main` (023 and 024 are taken by merged changes; an open pull request already uses `CHG-TW-025`). This draft was first opened as `CHG-TW-023`, then as `CHG-TW-025`; it is renumbered here and the branch name keeps the first number. It is provisional if another open pull request takes `CHG-TW-026` first.
 **Builds on:** CHG-TW-020 (`docs/rfc/CHG-TW-020.md`) and `docs/SOURCE_REGISTER.md`, which cover the eTenders OCDS bulk and API, the OCP mirror, AGSA, the metro award lists, the MDB and the Municipal Money API. This RFC adds four sources that are not in that register. The RFC lives in `docs/rfc/` because that is this repository's RFC folder.
 
 Rollback is git: close the pull request, or check out the pre-change SHA. Nothing live changes.
@@ -41,7 +41,7 @@ Each source gets a `bot_access` record in the portal's source register, rewritte
 
 ## What changes, what stays
 
-- **Changes:** `docs/rfc/CHG-TW-025.md` (this file) and one row in `STATUS.md`.
+- **Changes:** `docs/rfc/CHG-TW-026.md` (this file) and one row in `STATUS.md`.
 - **Stays:** every build input, host list, pin, schema, workflow, licence file, `robots.txt` (Disallow all), `noindex`, DRAFT markers and the live site. No source below is wired by this RFC.
 - **Gates unchanged:** a new host, dataset or pin each needs a dedicated reviewed change and a named owner GO (it-project: no change without a name).
 

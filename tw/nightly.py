@@ -257,7 +257,10 @@ def run_nightly(*, publish_flag: bool = False, manual: bool = False, site_dir: P
             else:
                 # Reviewers' proposal (pending the owner's decision): a fetch gap (time or request cap, unreadable
                 # notices, HTTP 5xx) is AMBER, with the counts and skips; it is not a night FAIL.
-                what = "has skipped notices" if fetched.get("complete_with_skips") else "is incomplete"
+                if fetched.get("time_budget_stop"):
+                    what = "was not started (the run-time budget was used up before robots.txt)"
+                else:
+                    what = "has skipped notices" if fetched.get("complete_with_skips") else "is incomplete"
                 rec["fetch"] = (f"AMBER: the window {what} (releases {fetched.get('releases_fetched_this_run', 0)}, "
                                 f"skipped notices {gaps})")
                 if fetched.get("gap_unknown_before"):

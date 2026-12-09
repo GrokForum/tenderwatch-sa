@@ -188,9 +188,9 @@ def fetch_delta(cfg: dict, date_from: date, date_to: date, raw_dir: Path, *,
         return status, content
 
     if time_left() < 1.0:  # less than 1 s left: do not start the robots request; fail closed
-        manifest["errors"].append(f"stopped at max_runtime_seconds={cfg['max_runtime_seconds']} before robots.txt; fail closed")
-        manifest["robots_refused"] = True
-        manifest["outcome"] = "fail"
+        manifest["errors"].append(f"stopped at max_runtime_seconds={cfg['max_runtime_seconds']} before robots.txt; nothing fetched")
+        manifest["time_budget_stop"] = True
+        manifest["outcome"] = "amber"
         manifest["finished_sast"] = now().isoformat(timespec="seconds")
         manifest["fetch_log"] = log.summary()
         _write_manifest(raw_dir, manifest)
@@ -232,7 +232,7 @@ def fetch_delta(cfg: dict, date_from: date, date_to: date, raw_dir: Path, *,
         status, content, err = None, b"", None
         for attempt in range(int(cfg.get("retries_5xx", 2)) + 1):
             if attempt:
-                if time_left() <= pause * (2 ** attempt) or time_left() < 1.0:
+                if time_left() <= pause * (2 ** attempt):
                     break
                 sleep(pause * (2 ** attempt))
                 if time_left() < 1.0:  # less than 1 s left after the back-off: do not start the retry
@@ -318,9 +318,12 @@ def fetch_delta(cfg: dict, date_from: date, date_to: date, raw_dir: Path, *,
         except Exception:  # noqa: BLE001 - a failed probe leaves the window incomplete
             manifest["errors"].append(f"offset {offset}: the probe of the next page failed; the window is incomplete")
             return False
-        if not releases:
-            state["end"] = True
+        if not releases and not (data.get("links") or {}).get("next"):
+            state["end"] = True  # an empty probe with no next link: the window ended
             return True
+        if not releases:
+            manifest["errors"].append(f"offset {offset}: the empty probe page carries links.next; the window is incomplete")
+            return False
         name = f"page-{offset:07d}-{size:03d}.json"
         (raw_dir / name).write_text(json.dumps(strip_forbidden(data), ensure_ascii=False, sort_keys=True), encoding="utf-8")
         manifest["pages"].append({"file": name, "offset": offset, "size": size, "releases": len(releases),
@@ -540,6 +543,7 @@ def run_fetch(*, cfg: dict | None = None, today: date | None = None, raw_root: P
     summary["fail_reason"] = fail_reason(manifest) if summary["outcome"] == "fail" else None
     summary["kept_previous_pages"] = manifest.get("kept_previous_pages", False)
     summary["swapped_in"] = manifest.get("swapped_in", False)
+    summary["time_budget_stop"] = bool(manifest.get("time_budget_stop"))
     summary["retries_5xx"] = manifest.get("retries", 0)
     _write_json(summary_path, summary)
     return summary

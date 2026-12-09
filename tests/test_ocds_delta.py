@@ -589,13 +589,121 @@ def test_under_one_second_left_stops_before_the_robots_request(tmp_path: Path, m
     api = FakeApi([release(1)])
     monkeypatch.setattr(od.time, "monotonic", ClockOut(5.0))
     m, _ = fetch(tmp_path, api, {**CFG, "max_runtime_seconds": 3})
-    assert api.urls == [] and m["outcome"] == "fail" and m.get("robots_refused") is True
+    assert api.urls == [] and m["outcome"] == "amber" and not m.get("robots_refused")
+    assert m.get("time_budget_stop") is True
+
+
+class ManualClock:
+    """A clock the test moves by hand (monotonic only)."""
+
+    def __init__(self):
+        self.t = 0.0
+
+    def __call__(self):
+        return self.t
 
 
 def test_under_one_second_left_stops_before_a_5xx_retry(tmp_path: Path, monkeypatch):
-    api = FakeApi([release(i) for i in range(10)], fail_all=True)
-    monkeypatch.setattr(od.time, "monotonic", ClockOut(1.0))
-    m, _ = fetch(tmp_path, api, {**CFG, "max_runtime_seconds": 4.5, "pause_seconds": 0.0})
+    """The first request has time; the back-off sleep uses up the budget, so the retry check after the sleep
+    (under 1 s left) stops the retry."""
+    clock = ManualClock()
+    monkeypatch.setattr(od.time, "monotonic", clock)
+
+    class Fail500(FakeApi):
+        def __call__(self, url: str):
+            if url != ROBOTS:
+                self.urls.append(url)
+                return 500, b""
+            return super().__call__(url)
+
+    api = Fail500([release(i) for i in range(10)])
+
+    def sleep_that_uses_the_budget(seconds):
+        clock.t += 10.0
+
+    m = od.fetch_delta({**CFG, "max_runtime_seconds": 10.5, "pause_seconds": 0.1}, date(2026, 9, 20), date(2026, 12, 9),
+                       tmp_path / "raw", http_get=api, sleep=sleep_that_uses_the_budget, now=NOW)
     assert m["complete"] is False
-    assert m.get("retries", 0) == 0  # the retry was not started with under 1 s left
-    assert len(api.api_calls()) == 1
+    assert len(api.api_calls()) == 1  # the first request only; no retry was started
+    assert m.get("retries", 0) == 0
+
+
+
+class EmptyProbeWithNext(LastFullPageHasNoNext):
+    """The probe page (the page after the last full page) is empty but carries links.next."""
+
+    def __call__(self, url: str):
+        status, body = super().__call__(url)
+        if url != ROBOTS and status == 200:
+            q = dict(p.split("=") for p in url.split("?", 1)[1].split("&"))
+            if (int(q["PageNumber"]) - 1) * int(q["PageSize"]) >= len(self.releases):
+                return 200, json.dumps({"releases": [], "links": {"next": "x"}}).encode()
+        return status, body
+
+
+def test_an_empty_probe_page_that_carries_links_next_is_amber(tmp_path: Path):
+    m, _ = fetch(tmp_path, EmptyProbeWithNext([release(i) for i in range(200)]))
+    assert m["complete"] is False and m["outcome"] == "amber"
+
+
+def test_the_nightly_records_amber_for_a_time_budget_stop_before_robots(tmp_path: Path):
+    rec = _night(tmp_path, {**NCFG, "fetch_enabled": True}, lambda: {"complete": False, "outcome": "amber",
+                                                                     "time_budget_stop": True, "pages": 0})
+    assert rec["fetch"].startswith("AMBER") and rec["result"] == "AMBER"
+
+
+class ProbeBehaviour(LastFullPageHasNoNext):
+    """Window of exactly 200 notices: the probe (page 3 at size 100) answers as ``mode`` says."""
+
+    def __init__(self, releases, mode):
+        super().__init__(releases)
+        self.mode = mode
+
+    def __call__(self, url: str):
+        if url != ROBOTS:
+            q = dict(p.split("=") for p in url.split("?", 1)[1].split("&"))
+            if (int(q["PageNumber"]) - 1) * int(q["PageSize"]) >= len(self.releases):
+                self.urls.append(url)
+                if self.mode == "500":
+                    return 500, b""
+                if self.mode == "timeout":
+                    raise TimeoutError("timed out")
+        return super().__call__(url)
+
+
+@pytest.mark.parametrize("mode", ["500", "timeout"])
+def test_a_failed_probe_is_amber(tmp_path: Path, mode):
+    m, _ = fetch(tmp_path, ProbeBehaviour([release(i) for i in range(200)], mode))
+    assert m["complete"] is False and m["outcome"] == "amber"
+    assert any("probe of the next page failed" in e for e in m["errors"])
+
+
+def test_the_probe_is_stopped_by_max_requests_and_the_window_is_amber(tmp_path: Path):
+    # robots + page 1 + page 2 = 3 requests; no request is left for the probe
+    api = LastFullPageHasNoNext([release(i) for i in range(200)])
+    m, _ = fetch(tmp_path, api, {**CFG, "max_requests": 3})
+    assert m["complete"] is False and m["outcome"] == "amber"
+    assert any("no time or requests left to probe" in e for e in m["errors"])
+
+
+class ClockMovesOnProbeWindow(LastFullPageHasNoNext):
+    def __init__(self, releases, clock):
+        super().__init__(releases)
+        self.clock = clock
+
+    def __call__(self, url: str):
+        out = super().__call__(url)
+        if url != ROBOTS:
+            q = dict(p.split("=") for p in url.split("?", 1)[1].split("&"))
+            if int(q["PageNumber"]) == 2:
+                self.clock.t = 100.0  # the budget runs out just after the last full page, before the probe
+        return out
+
+
+def test_the_probe_is_stopped_by_the_clock_and_the_window_is_amber(tmp_path: Path, monkeypatch):
+    clock = ManualClock()
+    monkeypatch.setattr(od.time, "monotonic", clock)
+    api = ClockMovesOnProbeWindow([release(i) for i in range(200)], clock)
+    m, _ = fetch(tmp_path, api, {**CFG, "max_runtime_seconds": 50})
+    assert m["complete"] is False and m["outcome"] == "amber"
+    assert any("no time or requests left to probe" in e for e in m["errors"])

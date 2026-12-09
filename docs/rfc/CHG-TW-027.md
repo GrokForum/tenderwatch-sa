@@ -30,7 +30,9 @@ Rollback is git: leave the branch unmerged, or revert its merge. No force push, 
 * Politeness: one request at a time, a 1.5 s pause before each request, a user agent that names the project, TLS verification never off, only the configured https host is requested, a cap of 3,000 requests and 1,500 s per run, and a stop after 150 consecutive unreadable notices.
 * Unreadable pages: the API answers HTTP 500 for some pages (known instability, `docs/SOURCE_REGISTER.md`). A 5xx or a network error is retried with back-off (2 retries) before the page is split (100, 50, 25, 5, 1 notices) so one bad notice costs one notice. A notice that still fails is skipped and counted. The socket timeout is shortened to the time left in the run, so a slow answer cannot run past the run-time cap. There is no unbounded retry loop.
 * Redirects: a redirect is followed only to the same host over https; a redirect to another host is refused. The configured API and robots URLs must be https, on the same host, and carry no user information.
-* A short 200 page that still carries `links.next` is not treated as the end of the window.
+* A short or empty 200 page that still carries `links.next` stops the run and marks the window incomplete (AMBER). The simpler, safer option was chosen over re-fetching by offset: paging by page number after a short page could skip the notices between the two pages, and stopping loses nothing and is reported. A full page that has no `links.next` is also not trusted as the end: only a short page with no next link ends the window.
+* `last_complete_to` advances only when this run's pages were swapped in and the run is complete.
+* If less than 1 s of the run-time cap is left, the run stops before making another request.
 * A re-run writes to a temporary directory and replaces the staged window only if it read at least as many releases as are already staged there, so a failed re-run keeps the earlier good pages.
 * A window with skipped notices is not complete: it is recorded as `complete_with_skips`, `last_complete_to` does not advance, and the stamp never moves.
 * Window: first run from the pin date (20 Sep 2026) to today. Later runs start 7 days before the last complete fetch, so a weekly run is small. State is `last_complete_to`, advanced only by a complete window.
@@ -58,7 +60,7 @@ Rollback is git: leave the branch unmerged, or revert its merge. No force push, 
 | New award date range | none (no award in the notices read) |
 | Young-company indicators, before / after | 0 / 0 (before: 291 City of Cape Town rows, all `unknown`; after: unchanged, 291 rows) |
 | Counts source | a local run on 9 Dec 2026; the staged pages and records are in the git-ignored `data/local/` tree, so these counts cannot be reproduced from committed files |
-| Pipeline (`nightly.py --manual`, no `--publish`) | refresh PASS, build PASS, gate PASS, tracked files clean, publish dry-run, live check PASS; night FAIL because the fetch window is incomplete |
+| Pipeline (`nightly.py --manual`, no `--publish`) | refresh PASS, build PASS, gate PASS, tracked files clean, publish dry-run, live check PASS; night FAIL under the old rule because the fetch window is incomplete; under the reviewers' proposed rule the night is AMBER |
 | Built site content hash | identical to the build before this change |
 
 Findings:
@@ -75,6 +77,14 @@ The reviewers' proposal, pending the owner's decision (not yet decided):
 2. The stamp moves only when newer award data reaches the built register. The fetch date is not wired into the stamp.
 
 Until decided, nothing is published and the stamp stays at 19 Oct 2026.
+
+## Conditions before `fetch_enabled` can be set true
+
+`fetch_enabled` stays false. It can be set true only when all of these are met, in a reviewed change with the owner's GO on the exact head:
+
+1. No silent notice loss on short pages: a short or empty page with `links.next` is either re-fetched by offset or reported as a gap, and a test shows the distinct notices staged equal the notices served.
+2. A resume cursor, so the older part of a window that one run could not finish is read on a later run.
+3. An owner decision on the exit code for an AMBER night (today AMBER exits 1, pinned by a test).
 
 ## Success
 

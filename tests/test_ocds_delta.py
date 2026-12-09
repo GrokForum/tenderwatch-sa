@@ -393,11 +393,60 @@ class ShortWithNext(FakeApi):
         return super().__call__(url)
 
 
-def test_a_short_200_page_that_has_links_next_is_not_the_end(tmp_path: Path):
+def _staged_ocids(tmp: Path) -> set:
+    ids = set()
+    for p in (tmp / "raw").rglob("page-*.json"):
+        ids |= {r["ocid"] for r in json.loads(p.read_text())["releases"]}
+    return ids
+
+
+def test_a_short_200_page_that_has_links_next_marks_the_window_incomplete(tmp_path: Path):
     api = ShortWithNext([release(i) for i in range(150)])
     m, _ = fetch(tmp_path, api)
-    assert len(api.api_calls()) >= 2 and m["pages"][0]["releases"] == 99
-    assert any("PageNumber=2&" in u for u in api.api_calls())  # it went on to the next page
+    assert m["complete"] is False and m["outcome"] == "amber"
+    assert any("short page with links.next" in e for e in m["errors"])
+    assert not any("PageNumber=2&" in u for u in api.api_calls())  # it does not page on by page number
+    assert len(_staged_ocids(tmp_path)) == 99  # what was served on that page, and nothing is claimed beyond it
+
+
+class FullWithoutNext(FakeApi):
+    """Every page is full but never carries links.next."""
+
+    def __call__(self, url: str):
+        status, body = super().__call__(url)
+        if url != ROBOTS and status == 200:
+            data = json.loads(body)
+            data["links"] = {}
+            return 200, json.dumps(data).encode()
+        return status, body
+
+
+def test_a_full_page_without_links_next_is_not_treated_as_the_end(tmp_path: Path):
+    api = FullWithoutNext([release(i) for i in range(250)])
+    m, _ = fetch(tmp_path, api)
+    assert m["complete"] is False and m["outcome"] == "amber"
+    assert any("full page without links.next" in e for e in m["errors"])
+
+
+def test_distinct_notices_staged_equal_the_notices_served(tmp_path: Path):
+    served = [release(i) for i in range(230)]
+    m, _ = fetch(tmp_path, FakeApi(served))
+    assert m["complete"] is True
+    assert _staged_ocids(tmp_path) == {r["ocid"] for r in served}
+
+
+def test_distinct_notices_with_an_unreadable_notice_equal_served_minus_skipped(tmp_path: Path):
+    served = [release(i) for i in range(230)]
+    m, _ = fetch(tmp_path, FakeApi(served, bad={37}))
+    assert m["skipped_unreadable"] == 1
+    assert _staged_ocids(tmp_path) == {r["ocid"] for r in served} - {"ocds-test-37"}
+
+
+def test_less_than_one_second_left_stops_before_a_request(tmp_path: Path):
+    api = FakeApi([release(i) for i in range(10)])
+    m, _ = fetch(tmp_path, api, {**CFG, "max_runtime_seconds": 0.5})
+    assert api.api_calls() == [] and m["complete"] is False
+    assert any("max_runtime_seconds" in e for e in m["errors"])
 
 
 class FlakyOnce(FakeApi):
@@ -462,3 +511,30 @@ def test_a_better_rerun_replaces_the_earlier_pages(tmp_path: Path):
     (tmp_path / "raw" / od.STATE_NAME).unlink()
     again = _staged(tmp_path, [release(i) for i in range(40)])
     assert again["kept_previous_pages"] is False and again["notices_distinct"] == 40
+
+
+def test_state_advances_only_when_the_run_was_swapped_in_and_is_complete(tmp_path: Path):
+    first = _staged(tmp_path, [release(i) for i in range(20)])
+    assert first["swapped_in"] is True and od.read_state(tmp_path / "raw") == {"last_complete_to": "2026-12-09"}
+    (tmp_path / "raw" / od.STATE_NAME).unlink()
+    # a complete run that is not swapped in (fewer releases than already staged) must not advance the state
+    second = _staged(tmp_path, [release(i) for i in range(3)])
+    assert second["complete"] is True and second["swapped_in"] is False and second["kept_previous_pages"] is True
+    assert od.read_state(tmp_path / "raw") == {}
+
+
+def test_amber_night_record_shows_the_gap_date(tmp_path: Path):
+    rec = _night(tmp_path, {**NCFG, "fetch_enabled": True},
+                 lambda: {"complete": False, "outcome": "amber", "pages": 2, "releases_fetched_this_run": 40,
+                          "gap_unknown_before": "2026-11-17"})
+    assert "gap: notices before 2026-11-17 are Unknown" in rec["fetch"]
+
+
+def test_amber_exits_1_from_the_nightly_script(monkeypatch, capsys):
+    """Pins the current behaviour: anything that is not PASS, AMBER included, exits 1. Changing it is the owner's decision."""
+    import scripts.nightly as cli
+    monkeypatch.setattr(cli, "run_nightly", lambda **kw: {
+        "result": "AMBER", "date_sast": "2026-12-09", "trigger": "manual", "branch": "x", "repo_head": "0" * 40,
+        "refresh": "PASS", "build": "PASS", "gate": "PASS", "tracked_clean": "PASS", "publish": "dry-run",
+        "check_live": "PASS", "check_live_failed": "",  "content_sha256": "", "steps": {}})
+    assert cli.main(["--manual"]) == 1

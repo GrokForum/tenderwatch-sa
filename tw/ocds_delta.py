@@ -176,7 +176,7 @@ def fetch_delta(cfg: dict, date_from: date, date_to: date, raw_dir: Path, *,
         requests_made += 1
         try:
             left = time_left()
-            status, content = get(url, **({"timeout": max(1.0, min(float(cfg.get("request_timeout_seconds", 90)), left))}
+            status, content = get(url, **({"timeout": max(0.1, min(float(cfg.get("request_timeout_seconds", 90)), left))}
                                          if takes_timeout else {}))
         except Exception as e:  # noqa: BLE001
             log.error(url, e)
@@ -197,7 +197,8 @@ def fetch_delta(cfg: dict, date_from: date, date_to: date, raw_dir: Path, *,
         manifest["fetch_log"] = log.summary()
         _write_manifest(raw_dir, manifest)
         return manifest
-    state = {"end": False, "consecutive_leaf_failures": 0, "hard_fail": None}
+    state = {"end": False, "consecutive_leaf_failures": 0, "hard_fail": None,
+             "short_with_next": False, "full_without_next": False}
     manifest["retries"] = 0
     sizes = [int(x) for x in cfg["split_sizes"]]  # e.g. [100, 50, 25, 5, 1]; each divides the one before
     manifest["skipped_unreadable"] = 0
@@ -214,7 +215,7 @@ def fetch_delta(cfg: dict, date_from: date, date_to: date, raw_dir: Path, *,
     def read_range(offset: int, size: int, level: int) -> bool:
         """Fetch releases [offset, offset+size). A page the API cannot serve (HTTP 5xx, timeout) is split into
         smaller pages so one unreadable notice costs one notice, not a whole page. Returns False to stop."""
-        if time_left() <= 0:
+        if time_left() < 1.0:  # less than 1 s left: do not start a request
             manifest["errors"].append(f"stopped at max_runtime_seconds={cfg['max_runtime_seconds']}; the window is incomplete")
             return False
         if requests_made >= int(cfg["max_requests"]):
@@ -257,10 +258,20 @@ def fetch_delta(cfg: dict, date_from: date, date_to: date, raw_dir: Path, *,
                                       "sha256_received": hashlib.sha256(content).hexdigest(),
                                       "bytes_received": len(content)})
             manifest["releases"] += len(releases)
-            if not (data.get("links") or {}).get("next"):
-                state["end"] = True  # a short page that still has links.next is not the end
-            elif not releases:
-                state["end"] = True  # an empty page with a next link would loop forever: stop
+            has_next = bool((data.get("links") or {}).get("next"))
+            if len(releases) < size and not has_next:
+                state["end"] = True  # the only end signal: a short (or empty) page with no next link
+            elif len(releases) < size and has_next:
+                # A short or empty page that still has links.next: the notices between this page's end and the next
+                # page start would be lost if paging went on by page number. Stop and report the window as incomplete.
+                state["short_with_next"] = True
+                manifest["errors"].append(f"offset {offset} size {size}: short page with links.next; the window is incomplete")
+                return False
+            elif not has_next:
+                # a full page without a next link is not trusted as the end
+                state["full_without_next"] = True
+                manifest["errors"].append(f"offset {offset} size {size}: full page without links.next; the window is incomplete")
+                return False
             return True
         if status is not None and 400 <= status < 500:
             manifest["errors"].append(f"offset {offset} size {size}: HTTP {status}")
@@ -476,13 +487,16 @@ def run_fetch(*, cfg: dict | None = None, today: date | None = None, raw_root: P
     shutil.rmtree(tmp_dir, ignore_errors=True)
     manifest = fetch_delta(cfg, date_from, date_to, tmp_dir, http_get=http_get, sleep=sleep, now=now)
     kept_previous = False
+    swapped = False
     if _staged_releases(tmp_dir) >= _staged_releases(raw_dir) and _staged_releases(tmp_dir) > 0:
         _swap_dir(tmp_dir, raw_dir)
+        swapped = True
     else:
         kept_previous = raw_dir.is_dir() and _staged_releases(raw_dir) > 0
         shutil.rmtree(tmp_dir, ignore_errors=True)
     manifest["kept_previous_pages"] = kept_previous
-    if manifest["complete"]:
+    manifest["swapped_in"] = swapped
+    if swapped and manifest["complete"]:  # the state advances only when this run's pages were swapped in and it is complete
         _write_json(raw_root / STATE_NAME, {"last_complete_to": date_to.isoformat()})
     retrieved = now().strftime("%Y-%m-%d %H:%M SAST (Africa/Johannesburg)")
     rows, summary = build_delta_rows(raw_root, manifest, retrieved_at=retrieved, pinned=pinned_ocids(pinned_path))
@@ -493,6 +507,7 @@ def run_fetch(*, cfg: dict | None = None, today: date | None = None, raw_root: P
     summary["outcome"] = manifest.get("outcome") or classify_outcome(manifest)
     summary["fail_reason"] = fail_reason(manifest) if summary["outcome"] == "fail" else None
     summary["kept_previous_pages"] = manifest.get("kept_previous_pages", False)
+    summary["swapped_in"] = manifest.get("swapped_in", False)
     summary["retries_5xx"] = manifest.get("retries", 0)
     _write_json(summary_path, summary)
     return summary

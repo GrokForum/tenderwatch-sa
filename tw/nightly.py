@@ -2,6 +2,10 @@
 
 Steps (each one is recorded):
   1. preflight   repository head, branch, tracked files clean
+  1b. fetch      CHG-TW-027: only if config/nightly.json has "fetch_enabled": true. Fetch the eTenders OCDS releases
+                 newer than the pinned OCP file from the free public API (robots read first, rate-limited) and stage
+                 and classify their award rows under data/local/. Never publishes; a failed or incomplete fetch is
+                 recorded and makes the night FAIL, but the build still runs on the inputs held.
   2. refresh     re-run the CHG-TW-002 classification from the pinned DEV inputs (local files only)
   3. build       build the DRAFT site into data/local/site-build/ and run every public-file scan (the gate)
   4. tracked     no tracked file changed (the run report goes to data/local/nightly/, not docs/dev/)
@@ -203,6 +207,7 @@ def commit_log(rec: dict, cfg: dict, run: Runner = subprocess.run, root: Path = 
 def run_nightly(*, publish_flag: bool = False, manual: bool = False, site_dir: Path | None = None,
                 cfg: dict | None = None, run: Runner = subprocess.run, live: Callable = cl.check_live,
                 refresh: Callable | None = None, build: Callable | None = None, now: Callable = None,
+                fetch: Callable | None = None,
                 log_commit: bool = True, nightly_dir: Path = NIGHTLY_DIR, staging: Path = STAGING,
                 sleep: Callable = time.sleep) -> dict:
     now = now or (lambda: datetime.now(SAST))
@@ -226,6 +231,31 @@ def run_nightly(*, publish_flag: bool = False, manual: bool = False, site_dir: P
         rec["steps"]["preflight"] = f"FAIL: {e}"
         ok = False
     manifest = None
+    fetch_ok = True
+    fetched = None
+    if ok and cfg.get("fetch_enabled") is True:
+        try:
+            if fetch is None:
+                from tw.config import load_config as load_dev, ocds_input_path
+                from tw import ocds_delta
+                try:
+                    pinned = ocds_input_path(load_dev())
+                except FileNotFoundError:
+                    pinned = None
+                fetched = ocds_delta.run_fetch(pinned_path=pinned)
+            else:
+                fetched = fetch()
+            rec["steps"]["fetch"] = fetched
+            if fetched.get("complete"):
+                rec["fetch"] = "PASS" + (" (with skipped notices)" if fetched.get("complete_with_skips") else "")
+            else:
+                rec["fetch"] = "FAIL: the window is incomplete"
+                fetch_ok = False
+        except Exception as e:  # noqa: BLE001
+            rec["fetch"] = f"FAIL: {type(e).__name__}"
+            fetch_ok = False
+    else:
+        rec["fetch"] = "not run (fetch not enabled)" if ok else "not run"
     if ok:
         try:
             if refresh is None:
@@ -247,7 +277,8 @@ def run_nightly(*, publish_flag: bool = False, manual: bool = False, site_dir: P
         try:
             if build is None:
                 from tw.site_build import run_build
-                result = run_build(staging)
+                stamp = (fetched or {}).get("fetched_at_sast", "")[:10] if fetch_ok and fetched else None
+                result = run_build(staging, etenders_retrieved=stamp or None)
             else:
                 result = build(staging)
             rec["build"] = "PASS"
@@ -292,7 +323,7 @@ def run_nightly(*, publish_flag: bool = False, manual: bool = False, site_dir: P
     rec["check_live_failed"] = ";".join(f"{c}: {d}" for c, s, d in results if s != cl.PASS)
     rec["fetch_errors"] = live_fetch_errors(results)  # CHG-TW-009: never silent; counted in the record
     rec["steps"]["check_live"] = [list(r) for r in results]
-    ok = ok and rec["check_live"] == cl.PASS and manifest is not None
+    ok = ok and rec["check_live"] == cl.PASS and manifest is not None and fetch_ok
     rec["result"] = "PASS" if ok else "FAIL"
     rec["finished_sast"] = now().isoformat(timespec="seconds")
     write_record(rec, nightly_dir)

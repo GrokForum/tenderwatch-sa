@@ -1,0 +1,21 @@
+{
+  "rfc": "CHG-TW-027",
+  "env": "DEV",
+  "source": "National Treasury eTenders OCDS public API (free, no login, no key)",
+  "api_url": "https://ocds-api.etenders.gov.za/api/OCDSReleases",
+  "robots_url": "https://ocds-api.etenders.gov.za/robots.txt",
+  "learn_more": "https://data.etenders.gov.za/Home/LearnMore",
+  "licence": "OCDS data under the Open Data Commons PDDL; the publisher licenses use and re-publication provided a link to the original source stays intact",
+  "user_agent": "TenderWatchSA/0.1 (research; read-only award register; https://tenderwatch.grokforum.site)",
+  "window_start": "2026-09-20",
+  "window_note": "the pinned OCP file was last retrieved on 20 Sep 2026; the fetch asks for releases from that date to today",
+  "overlap_days": 7,
+  "page_size": 100,
+  "pause_seconds": 1.5,
+  "retries_5xx": 2,
+  "request_timeout_seconds": 90,
+  "split_sizes": [100, 50, 25, 5, 1],
+  "max_requests": 3000,
+  "max_runtime_seconds": 1500,
+  "max_consecutive_failures": 150
+}

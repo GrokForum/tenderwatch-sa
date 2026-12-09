@@ -425,7 +425,7 @@ def test_a_full_page_without_links_next_is_not_treated_as_the_end(tmp_path: Path
     api = FullWithoutNext([release(i) for i in range(250)])
     m, _ = fetch(tmp_path, api)
     assert m["complete"] is False and m["outcome"] == "amber"
-    assert any("full page without links.next" in e for e in m["errors"])
+    assert any("the probe found more notices" in e for e in m["errors"])
 
 
 def test_distinct_notices_staged_equal_the_notices_served(tmp_path: Path):
@@ -527,7 +527,7 @@ def test_amber_night_record_shows_the_gap_date(tmp_path: Path):
     rec = _night(tmp_path, {**NCFG, "fetch_enabled": True},
                  lambda: {"complete": False, "outcome": "amber", "pages": 2, "releases_fetched_this_run": 40,
                           "gap_unknown_before": "2026-11-17"})
-    assert "gap: notices before 2026-11-17 are Unknown" in rec["fetch"]
+    assert "earliest notice read 2026-11-17" in rec["fetch"]
 
 
 def test_amber_exits_1_from_the_nightly_script(monkeypatch, capsys):
@@ -538,3 +538,64 @@ def test_amber_exits_1_from_the_nightly_script(monkeypatch, capsys):
         "refresh": "PASS", "build": "PASS", "gate": "PASS", "tracked_clean": "PASS", "publish": "dry-run",
         "check_live": "PASS", "check_live_failed": "",  "content_sha256": "", "steps": {}})
     assert cli.main(["--manual"]) == 1
+
+
+# --- last reviewer follow-up ------------------------------------------------------------------------------------
+
+class LastFullPageHasNoNext(FakeApi):
+    """links.next is present while more notices follow, and absent on the page that ends exactly on a full page."""
+
+    def __call__(self, url: str):
+        status, body = super().__call__(url)
+        if url != ROBOTS and status == 200:
+            data = json.loads(body)
+            q = dict(p.split("=") for p in url.split("?", 1)[1].split("&"))
+            end = int(q["PageNumber"]) * int(q["PageSize"])
+            if end == len(self.releases):
+                data["links"] = {}
+            return 200, json.dumps(data).encode()
+        return status, body
+
+
+@pytest.mark.parametrize("n", [200, 300])
+def test_a_window_of_exactly_n_notices_ending_on_a_full_page_is_complete_after_an_empty_probe(tmp_path: Path, n):
+    served = [release(i) for i in range(n)]
+    api = LastFullPageHasNoNext(served)  # earlier pages carry links.next; the last full page does not
+    m, _ = fetch(tmp_path, api)
+    assert m["complete"] is True and m["outcome"] == "ok"
+    assert _staged_ocids(tmp_path) == {r["ocid"] for r in served}
+    assert len(api.api_calls()) == n // 100 + 1  # the pages plus one probe
+
+
+def test_a_full_page_without_next_whose_probe_finds_more_notices_is_amber(tmp_path: Path):
+    api = FullWithoutNext([release(i) for i in range(250)])
+    m, _ = fetch(tmp_path, api)
+    assert m["complete"] is False and m["outcome"] == "amber"
+
+
+class ClockOut:
+    """A fake clock: each call to monotonic advances by ``step`` seconds."""
+
+    def __init__(self, step):
+        self.t = 0.0
+        self.step = step
+
+    def __call__(self):
+        self.t += self.step
+        return self.t
+
+
+def test_under_one_second_left_stops_before_the_robots_request(tmp_path: Path, monkeypatch):
+    api = FakeApi([release(1)])
+    monkeypatch.setattr(od.time, "monotonic", ClockOut(5.0))
+    m, _ = fetch(tmp_path, api, {**CFG, "max_runtime_seconds": 3})
+    assert api.urls == [] and m["outcome"] == "fail" and m.get("robots_refused") is True
+
+
+def test_under_one_second_left_stops_before_a_5xx_retry(tmp_path: Path, monkeypatch):
+    api = FakeApi([release(i) for i in range(10)], fail_all=True)
+    monkeypatch.setattr(od.time, "monotonic", ClockOut(1.0))
+    m, _ = fetch(tmp_path, api, {**CFG, "max_runtime_seconds": 4.5, "pause_seconds": 0.0})
+    assert m["complete"] is False
+    assert m.get("retries", 0) == 0  # the retry was not started with under 1 s left
+    assert len(api.api_calls()) == 1

@@ -36,7 +36,7 @@ Rollback is git: leave the branch unmerged, or revert its merge. No force push, 
 * A re-run writes to a temporary directory and replaces the staged window only if it read at least as many releases as are already staged there, so a failed re-run keeps the earlier good pages.
 * A window with skipped notices is not complete: it is recorded as `complete_with_skips`, `last_complete_to` does not advance, and the stamp never moves.
 * Window: first run from the pin date (20 Sep 2026) to today. Later runs start 7 days before the last complete fetch, so a weekly run is small. State is `last_complete_to`, advanced only by a complete window.
-* POPIA: personal-information keys (contact points, addresses and similar) are stripped from every page before it is written; the manifest keeps the SHA-256 of the bytes received. Award rows go through the same `redact_id_like`, `assert_clean` and `apply_classification` steps as CHG-TW-011.
+* POPIA: personal-information keys (contact points, addresses and similar) are stripped from every page before it is written; the manifest keeps the SHA-256 of the bytes received. Award rows go through the same `redact_id_like`, `assert_clean` and `apply_classification` steps as CHG-TW-011. Privacy contact: `privacy@grokforum.site`.
 
 ## What stays
 
@@ -73,7 +73,7 @@ Findings:
 
 The reviewers' proposal, pending the owner's decision (not yet decided):
 
-1. An incomplete fetch (time cap or HTTP 500) is recorded as **AMBER** in the night record, with the gap dates. A robots refusal, a crash or a dead source is **FAIL**. (Implemented in the night record as described under "What changes".)
+1. An incomplete fetch (time cap or HTTP 500) is recorded as **AMBER** in the night record, with the gap date (`gap_unknown_before`, labelled "earliest notice read": it is the earliest release date among the notices read, not a date from the unread part of the window, which cannot be computed reliably). A robots refusal, a crash or a dead source is **FAIL**. (Implemented in the night record as described under "What changes".)
 2. The stamp moves only when newer award data reaches the built register. The fetch date is not wired into the stamp.
 
 Until decided, nothing is published and the stamp stays at 19 Oct 2026.
@@ -90,7 +90,7 @@ Until decided, nothing is published and the stamp stays at 19 Oct 2026.
 
 * `pytest -q` passes in the work tree and in a clean export; the new tests cover robots (404, allow, disallow, 5xx, network error), paging, splitting, skip counting, caps, a dead source, staging without contact details, row classification, window state, and the nightly wiring (including that `publish_enabled` and `push_log` stay false).
 * `review_kit.py --base origin/main` is clean or each finding is explained.
-* No committed file contains a supplier name, an identity number, a personal address, a box path, an agent name or `data/local` content. The only contact address named is `privacy@grokforum.site`.
+* No committed file contains a supplier name, an identity number, a personal address, a box path, an agent name or `data/local` content.
 
 ## Seen, not touched
 

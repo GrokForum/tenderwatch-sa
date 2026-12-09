@@ -187,6 +187,14 @@ def fetch_delta(cfg: dict, date_from: date, date_to: date, raw_dir: Path, *,
             log.error(url, urllib.error.HTTPError(url, status, "HTTP error", None, None))
         return status, content
 
+    if time_left() < 1.0:  # less than 1 s left: do not start the robots request; fail closed
+        manifest["errors"].append(f"stopped at max_runtime_seconds={cfg['max_runtime_seconds']} before robots.txt; fail closed")
+        manifest["robots_refused"] = True
+        manifest["outcome"] = "fail"
+        manifest["finished_sast"] = now().isoformat(timespec="seconds")
+        manifest["fetch_log"] = log.summary()
+        _write_manifest(raw_dir, manifest)
+        return manifest
     try:
         manifest.update(robots_check(cfg, lambda u: polite(u, (200, 404)), sleep))
     except FetchRefused as e:
@@ -197,8 +205,7 @@ def fetch_delta(cfg: dict, date_from: date, date_to: date, raw_dir: Path, *,
         manifest["fetch_log"] = log.summary()
         _write_manifest(raw_dir, manifest)
         return manifest
-    state = {"end": False, "consecutive_leaf_failures": 0, "hard_fail": None,
-             "short_with_next": False, "full_without_next": False}
+    state = {"end": False, "consecutive_leaf_failures": 0, "hard_fail": None}
     manifest["retries"] = 0
     sizes = [int(x) for x in cfg["split_sizes"]]  # e.g. [100, 50, 25, 5, 1]; each divides the one before
     manifest["skipped_unreadable"] = 0
@@ -225,9 +232,11 @@ def fetch_delta(cfg: dict, date_from: date, date_to: date, raw_dir: Path, *,
         status, content, err = None, b"", None
         for attempt in range(int(cfg.get("retries_5xx", 2)) + 1):
             if attempt:
-                if time_left() <= pause * (2 ** attempt):
+                if time_left() <= pause * (2 ** attempt) or time_left() < 1.0:
                     break
                 sleep(pause * (2 ** attempt))
+                if time_left() < 1.0:  # less than 1 s left after the back-off: do not start the retry
+                    break
                 manifest["retries"] = manifest.get("retries", 0) + 1
             status, content, err = None, b"", None
             try:
@@ -268,10 +277,8 @@ def fetch_delta(cfg: dict, date_from: date, date_to: date, raw_dir: Path, *,
                 manifest["errors"].append(f"offset {offset} size {size}: short page with links.next; the window is incomplete")
                 return False
             elif not has_next:
-                # a full page without a next link is not trusted as the end
-                state["full_without_next"] = True
-                manifest["errors"].append(f"offset {offset} size {size}: full page without links.next; the window is incomplete")
-                return False
+                # A full page without a next link is not trusted as the end: probe the next page once.
+                return probe_after_full_page(offset + size, size)
             return True
         if status is not None and 400 <= status < 500:
             manifest["errors"].append(f"offset {offset} size {size}: HTTP {status}")
@@ -296,6 +303,32 @@ def fetch_delta(cfg: dict, date_from: date, date_to: date, raw_dir: Path, *,
             manifest["source_down"] = True
             return False
         return True
+
+    def probe_after_full_page(offset: int, size: int) -> bool:
+        """One request for the page after a full page that had no links.next. An empty page means the window ended
+        (complete); a non-empty page, or a probe that fails or cannot run, means the window is incomplete (AMBER)."""
+        if time_left() < 1.0 or requests_made >= int(cfg["max_requests"]):
+            manifest["errors"].append(f"offset {offset}: no time or requests left to probe the next page; the window is incomplete")
+            return False
+        try:
+            status, content = polite(page_url(offset, size))
+            data = json.loads(content) if status == 200 else None
+            releases = (data or {}).get("releases")
+            if not isinstance(releases, list):
+                raise ValueError
+        except Exception:  # noqa: BLE001 - a failed probe leaves the window incomplete
+            manifest["errors"].append(f"offset {offset}: the probe of the next page failed; the window is incomplete")
+            return False
+        if not releases:
+            state["end"] = True
+            return True
+        name = f"page-{offset:07d}-{size:03d}.json"
+        (raw_dir / name).write_text(json.dumps(strip_forbidden(data), ensure_ascii=False, sort_keys=True), encoding="utf-8")
+        manifest["pages"].append({"file": name, "offset": offset, "size": size, "releases": len(releases),
+                                  "sha256_received": hashlib.sha256(content).hexdigest(), "bytes_received": len(content)})
+        manifest["releases"] += len(releases)
+        manifest["errors"].append(f"offset {offset}: the probe found more notices; the window is incomplete")
+        return False
 
     stopped = False
     offset = 0

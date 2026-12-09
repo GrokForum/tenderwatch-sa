@@ -261,7 +261,7 @@ def run_nightly(*, publish_flag: bool = False, manual: bool = False, site_dir: P
                 rec["fetch"] = (f"AMBER: the window {what} (releases {fetched.get('releases_fetched_this_run', 0)}, "
                                 f"skipped notices {gaps})")
                 if fetched.get("gap_unknown_before"):
-                    rec["fetch"] += f"; gap: notices before {fetched['gap_unknown_before']} are Unknown"
+                    rec["fetch"] += f"; earliest notice read {fetched['gap_unknown_before']}"
                 fetch_amber = True
         except Exception as e:  # noqa: BLE001
             rec["fetch"] = f"FAIL: {type(e).__name__}"

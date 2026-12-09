@@ -273,7 +273,6 @@ def fetch_delta(cfg: dict, date_from: date, date_to: date, raw_dir: Path, *,
             elif len(releases) < size and has_next:
                 # A short or empty page that still has links.next: the notices between this page's end and the next
                 # page start would be lost if paging went on by page number. Stop and report the window as incomplete.
-                state["short_with_next"] = True
                 manifest["errors"].append(f"offset {offset} size {size}: short page with links.next; the window is incomplete")
                 return False
             elif not has_next:

@@ -12,6 +12,8 @@
   "overlap_days": 7,
   "page_size": 100,
   "pause_seconds": 1.5,
+  "retries_5xx": 2,
+  "request_timeout_seconds": 90,
   "split_sizes": [100, 50, 25, 5, 1],
   "max_requests": 3000,
   "max_runtime_seconds": 1500,

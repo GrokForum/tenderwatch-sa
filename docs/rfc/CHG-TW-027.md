@@ -17,9 +17,8 @@ Rollback is git: leave the branch unmerged, or revert its merge. No force push, 
 
 * `tw/ocds_delta.py` (new): the fetch and staging.
 * `config/fetch.json` (new): API URL, user agent, window start (the pin date), pause, caps.
-* `tw/nightly.py`: one new step, `fetch`, after preflight and before `refresh`. It runs only when `config/nightly.json` has `"fetch_enabled": true`. An incomplete or failed fetch is recorded and makes the night FAIL, but the build still runs on the inputs held. The build is given the fetch date as the retrieval stamp only after a complete fetch.
-* `tw/site_build.py`: `run_build` takes an optional `etenders_retrieved` (the stamp). Default behaviour is unchanged.
-* `config/nightly.json`: adds `fetch_enabled: true`. `publish_enabled` and `push_log` stay false.
+* `tw/nightly.py`: one new step, `fetch`, after preflight and before `refresh`. It runs only when `config/nightly.json` has `"fetch_enabled": true`. The fetch date is **not** wired into the site's retrieval stamp (`etenders_retrieved`); the build is called exactly as before. A fetch gap is recorded as AMBER in the night record; a robots refusal, a crash, an HTTP 4xx or zero pages read is FAIL (the reviewers' proposal, pending the owner's decision).
+* `config/nightly.json`: adds `fetch_enabled: false`. The fetch stays opt-in and turning it on needs the owner's GO. `publish_enabled` and `push_log` stay false.
 * `tests/test_ocds_delta.py` (new): network calls mocked.
 * This RFC. `STATUS.md` is not edited.
 
@@ -29,7 +28,11 @@ Rollback is git: leave the branch unmerged, or revert its merge. No force push, 
 * Terms: the publisher's "Learn more" page licenses use for any purpose and re-publication provided a link to the original source stays intact; the OCDS licence is PDDL. The site already attributes and links the source.
 * robots: `robots.txt` is read first on every run. The host returns HTTP 404 (no robots file; checked 9 Dec 2026), which means no restriction (RFC 9309). A 5xx or network failure fails closed after one retry; a disallow stops the fetch before any API request. Tests cover each case.
 * Politeness: one request at a time, a 1.5 s pause before each request, a user agent that names the project, TLS verification never off, only the configured https host is requested, a cap of 3,000 requests and 1,500 s per run, and a stop after 150 consecutive unreadable notices.
-* Unreadable pages: the API answers HTTP 500 for some pages (known instability, `docs/SOURCE_REGISTER.md`). A page that fails is split (100, 50, 25, 5, 1 notices) so one bad notice costs one notice. A notice that still fails is skipped and counted. There is no blind retry loop.
+* Unreadable pages: the API answers HTTP 500 for some pages (known instability, `docs/SOURCE_REGISTER.md`). A 5xx or a network error is retried with back-off (2 retries) before the page is split (100, 50, 25, 5, 1 notices) so one bad notice costs one notice. A notice that still fails is skipped and counted. The socket timeout is shortened to the time left in the run, so a slow answer cannot run past the run-time cap. There is no unbounded retry loop.
+* Redirects: a redirect is followed only to the same host over https; a redirect to another host is refused. The configured API and robots URLs must be https, on the same host, and carry no user information.
+* A short 200 page that still carries `links.next` is not treated as the end of the window.
+* A re-run writes to a temporary directory and replaces the staged window only if it read at least as many releases as are already staged there, so a failed re-run keeps the earlier good pages.
+* A window with skipped notices is not complete: it is recorded as `complete_with_skips`, `last_complete_to` does not advance, and the stamp never moves.
 * Window: first run from the pin date (20 Sep 2026) to today. Later runs start 7 days before the last complete fetch, so a weekly run is small. State is `last_complete_to`, advanced only by a complete window.
 * POPIA: personal-information keys (contact points, addresses and similar) are stripped from every page before it is written; the manifest keeps the SHA-256 of the bytes received. Award rows go through the same `redact_id_like`, `assert_clean` and `apply_classification` steps as CHG-TW-011.
 
@@ -54,19 +57,24 @@ Rollback is git: leave the branch unmerged, or revert its merge. No force push, 
 | Award-supplier rows classified | 0 |
 | New award date range | none (no award in the notices read) |
 | Young-company indicators, before / after | 0 / 0 (before: 291 City of Cape Town rows, all `unknown`; after: unchanged, 291 rows) |
+| Counts source | a local run on 9 Dec 2026; the staged pages and records are in the git-ignored `data/local/` tree, so these counts cannot be reproduced from committed files |
 | Pipeline (`nightly.py --manual`, no `--publish`) | refresh PASS, build PASS, gate PASS, tracked files clean, publish dry-run, live check PASS; night FAIL because the fetch window is incomplete |
 | Built site content hash | identical to the build before this change |
 
 Findings:
 
-* The API did serve notices up to 9 Dec 2026, so it is not down. Earlier the same day it answered HTTP 500 for many pages and single notices, and it did so repeatedly for the same request (deterministic, not a rate limit). About 4.5% of notices in the part read were unreadable.
+* The API did serve notices up to 9 Dec 2026, so it is not down. Earlier the same day it answered HTTP 500 for many pages and single notices, and it did so repeatedly for the same request (deterministic, not a rate limit). The skip rate was 108 of 2,400 (4.5%).
 * Every notice read is at the tender stage (no award, no contract). The pinned file shows the same pattern: of the releases dated Sep 2026, 3 of 979 carry an award, against 255 of 653 in Oct 2025. Awards appear to be attached months after the tender, so a date window on the release date may not surface a new award at all. This is **Reported, Unconfirmed**; the fetch cannot test it while the API serves 500 for many pages. A later change may need a look-back (for example per-notice checks of older tenders), which is a larger fetch and needs its own RFC.
-* The full window is about 8,500 notices. At the polite rate it does not fit in one run while the API is unstable. It is read newest first over several runs because the state only advances on a complete window; a longer cap or a resumable cursor is a follow-up.
+* The full window is about 8,500 notices. At the polite rate it does not fit in one run while the API is unstable. The state only advances on a complete window, so the older part (20 Sep to 16 Nov 2026) stays **Unknown** until a resumable cursor is added as a follow-up.
 
 ## Open questions for the owner
 
-1. The health-line stamp moves to the fetch date only after a complete fetch. Is that the right meaning of "Data last refreshed", given that a complete fetch may add no award rows? Until decided, nothing is published and the stamp stays at 19 Oct 2026.
-2. Should the weekly night be FAIL (as now) or amber when the API leaves a gap?
+The reviewers' proposal, pending the owner's decision (not yet decided):
+
+1. An incomplete fetch (time cap or HTTP 500) is recorded as **AMBER** in the night record, with the gap dates. A robots refusal, a crash or a dead source is **FAIL**. (Implemented in the night record as described under "What changes".)
+2. The stamp moves only when newer award data reaches the built register. The fetch date is not wired into the stamp.
+
+Until decided, nothing is published and the stamp stays at 19 Oct 2026.
 
 ## Success
 

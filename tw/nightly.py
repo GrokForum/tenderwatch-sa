@@ -5,7 +5,8 @@ Steps (each one is recorded):
   1b. fetch      CHG-TW-027: only if config/nightly.json has "fetch_enabled": true. Fetch the eTenders OCDS releases
                  newer than the pinned OCP file from the free public API (robots read first, rate-limited) and stage
                  and classify their award rows under data/local/. Never publishes; a failed or incomplete fetch is
-                 recorded and makes the night FAIL, but the build still runs on the inputs held.
+                 recorded: a fetch gap is AMBER in the night record; a robots refusal, a crash, an HTTP 4xx or zero
+                 pages read is FAIL. The build still runs on the inputs held, and the fetch date never moves the stamp.
   2. refresh     re-run the CHG-TW-002 classification from the pinned DEV inputs (local files only)
   3. build       build the DRAFT site into data/local/site-build/ and run every public-file scan (the gate)
   4. tracked     no tracked file changed (the run report goes to data/local/nightly/, not docs/dev/)
@@ -232,6 +233,7 @@ def run_nightly(*, publish_flag: bool = False, manual: bool = False, site_dir: P
         ok = False
     manifest = None
     fetch_ok = True
+    fetch_amber = False
     fetched = None
     if ok and cfg.get("fetch_enabled") is True:
         try:
@@ -246,11 +248,19 @@ def run_nightly(*, publish_flag: bool = False, manual: bool = False, site_dir: P
             else:
                 fetched = fetch()
             rec["steps"]["fetch"] = fetched
-            if fetched.get("complete"):
-                rec["fetch"] = "PASS" + (" (with skipped notices)" if fetched.get("complete_with_skips") else "")
-            else:
-                rec["fetch"] = "FAIL: the window is incomplete"
+            gaps = fetched.get("notices_unreadable_skipped", 0)
+            if fetched.get("outcome") == "fail":
+                rec["fetch"] = f"FAIL: {fetched.get('fail_reason') or 'zero pages read'}"
                 fetch_ok = False
+            elif fetched.get("complete"):
+                rec["fetch"] = "PASS"
+            else:
+                # Reviewers' proposal (pending the owner's decision): a fetch gap (time or request cap, unreadable
+                # notices, HTTP 5xx) is AMBER, with the counts and skips; it is not a night FAIL.
+                what = "has skipped notices" if fetched.get("complete_with_skips") else "is incomplete"
+                rec["fetch"] = (f"AMBER: the window {what} (releases {fetched.get('releases_fetched_this_run', 0)}, "
+                                f"skipped notices {gaps})")
+                fetch_amber = True
         except Exception as e:  # noqa: BLE001
             rec["fetch"] = f"FAIL: {type(e).__name__}"
             fetch_ok = False
@@ -277,8 +287,7 @@ def run_nightly(*, publish_flag: bool = False, manual: bool = False, site_dir: P
         try:
             if build is None:
                 from tw.site_build import run_build
-                stamp = (fetched or {}).get("fetched_at_sast", "")[:10] if fetch_ok and fetched else None
-                result = run_build(staging, etenders_retrieved=stamp or None)
+                result = run_build(staging)  # CHG-TW-027: the fetch date is never wired into the retrieval stamp
             else:
                 result = build(staging)
             rec["build"] = "PASS"
@@ -324,7 +333,7 @@ def run_nightly(*, publish_flag: bool = False, manual: bool = False, site_dir: P
     rec["fetch_errors"] = live_fetch_errors(results)  # CHG-TW-009: never silent; counted in the record
     rec["steps"]["check_live"] = [list(r) for r in results]
     ok = ok and rec["check_live"] == cl.PASS and manifest is not None and fetch_ok
-    rec["result"] = "PASS" if ok else "FAIL"
+    rec["result"] = "FAIL" if not ok else ("AMBER" if fetch_amber else "PASS")
     rec["finished_sast"] = now().isoformat(timespec="seconds")
     write_record(rec, nightly_dir)
     if log_commit:

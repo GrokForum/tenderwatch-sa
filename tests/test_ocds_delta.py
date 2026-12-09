@@ -135,7 +135,7 @@ def test_robots_unreadable_fails_closed(tmp_path: Path, robots):
 def test_an_unreadable_page_is_split_down_to_one_notice_and_the_rest_is_read(tmp_path: Path):
     api = FakeApi([release(i) for i in range(230)], bad={37})
     m, _ = fetch(tmp_path, api)
-    assert m["complete"] is True and m["complete_with_skips"] is True
+    assert m["complete"] is False and m["complete_with_skips"] is True  # a window with skipped notices is not complete
     assert m["skipped_unreadable"] == 1 and m["releases"] == 229 and m["splits"] >= 4
     ids = set()
     for p in (tmp_path / "raw").glob("page-*.json"):
@@ -256,9 +256,9 @@ def test_nightly_fetch_is_off_unless_enabled(tmp_path: Path):
     assert rec["fetch"].startswith("not run") and rec["result"] == "PASS"
 
 
-def test_committed_nightly_config_enables_fetch_and_keeps_publish_off():
+def test_committed_nightly_config_keeps_fetch_publish_and_log_push_off():
     cfg = nightly.load_config()
-    assert cfg["fetch_enabled"] is True and cfg["publish_enabled"] is False and cfg["push_log"] is False
+    assert cfg["fetch_enabled"] is False and cfg["publish_enabled"] is False and cfg["push_log"] is False
 
 
 def test_nightly_records_a_complete_fetch(tmp_path: Path):
@@ -266,9 +266,9 @@ def test_nightly_records_a_complete_fetch(tmp_path: Path):
     assert rec["fetch"] == "PASS" and rec["steps"]["fetch"]["notices_distinct"] == 3 and rec["result"] == "PASS"
 
 
-def test_nightly_fails_the_night_on_an_incomplete_fetch_but_still_builds(tmp_path: Path):
-    rec = _night(tmp_path, {**NCFG, "fetch_enabled": True}, lambda: {"complete": False})
-    assert rec["fetch"].startswith("FAIL") and rec["build"] == "PASS" and rec["result"] == "FAIL"
+def test_nightly_records_amber_on_an_incomplete_fetch_but_still_builds(tmp_path: Path):
+    rec = _night(tmp_path, {**NCFG, "fetch_enabled": True}, lambda: {"complete": False, "outcome": "amber", "pages": 1})
+    assert rec["fetch"].startswith("AMBER") and rec["build"] == "PASS" and rec["result"] == "AMBER"
 
 
 def test_nightly_fails_the_night_when_the_fetch_crashes(tmp_path: Path):
@@ -286,21 +286,179 @@ def test_fetching_never_turns_publishing_on(tmp_path: Path):
     assert rec["publish"] == "dry-run (publish not enabled)" and not run.pushed()
 
 
-def test_build_stamp_comes_from_a_complete_fetch(tmp_path: Path, monkeypatch):
-    seen = {}
+def test_fetch_date_is_never_wired_into_the_retrieval_stamp(tmp_path: Path, monkeypatch):
+    """The build is never given a fetch date: no fetch result, complete or not, can move the site stamp."""
+    seen = []
     import tw.classification_report as cr
     import tw.site_build as sb
 
     def fake_build(staging, **kw):
-        seen.update(kw)
+        seen.append(kw)
         return _build_ok(staging)
     monkeypatch.setattr(sb, "run_build", fake_build)
     monkeypatch.setattr(cr, "run", lambda **kw: {})
-    fetched = {"complete": True, "fetched_at_sast": "2026-12-09 18:25 SAST (Africa/Johannesburg)"}
-    nightly.run_nightly(cfg={**NCFG, "fetch_enabled": True}, run=FakeRun(), live=_live_pass, now=_now, log_commit=False,
-                        nightly_dir=tmp_path / "n", staging=tmp_path / "s", fetch=lambda: fetched)
-    assert seen == {"etenders_retrieved": "2026-12-09"}
-    seen.clear()
-    nightly.run_nightly(cfg={**NCFG, "fetch_enabled": True}, run=FakeRun(), live=_live_pass, now=_now, log_commit=False,
-                        nightly_dir=tmp_path / "n2", staging=tmp_path / "s2", fetch=lambda: {"complete": False})
-    assert seen == {"etenders_retrieved": None}  # an incomplete fetch never moves the stamp
+    when = "2026-12-09 18:25 SAST (Africa/Johannesburg)"
+    for i, fetched in enumerate(({"complete": True, "outcome": "ok", "fetched_at_sast": when},
+                                 {"complete": False, "outcome": "amber", "fetched_at_sast": when},
+                                 {"complete": False, "complete_with_skips": True, "outcome": "amber",
+                                  "fetched_at_sast": when})):
+        nightly.run_nightly(cfg={**NCFG, "fetch_enabled": True}, run=FakeRun(), live=_live_pass, now=_now,
+                            log_commit=False, nightly_dir=tmp_path / f"n{i}", staging=tmp_path / f"s{i}",
+                            fetch=lambda f=fetched: f)
+    assert seen == [{}, {}, {}]
+
+
+# --- reviewer follow-up: skipped notices are not complete; redirects and the host check --------------------
+
+def test_a_window_with_skipped_notices_does_not_advance_the_state(tmp_path: Path):
+    s = od.run_fetch(cfg=CFG, today=date(2026, 12, 9), raw_root=tmp_path / "raw", rows_path=tmp_path / "w" / "r.jsonl",
+                     summary_path=tmp_path / "w" / "s.json", http_get=FakeApi([release(i) for i in range(230)], bad={37}),
+                     sleep=lambda s: None, now=NOW)
+    assert s["complete"] is False and s["complete_with_skips"] is True and s["outcome"] == "amber"
+    assert od.read_state(tmp_path / "raw") == {}
+
+
+def test_nightly_records_amber_for_a_window_with_skipped_notices(tmp_path: Path):
+    rec = _night(tmp_path, {**NCFG, "fetch_enabled": True},
+                 lambda: {"complete": False, "complete_with_skips": True, "outcome": "amber",
+                          "releases_fetched_this_run": 229, "notices_unreadable_skipped": 1, "pages": 5})
+    assert rec["fetch"] == "AMBER: the window has skipped notices (releases 229, skipped notices 1)"
+    assert rec["result"] == "AMBER" and rec["build"] == "PASS"
+
+
+def test_nightly_records_amber_for_an_incomplete_window_with_pages(tmp_path: Path):
+    rec = _night(tmp_path, {**NCFG, "fetch_enabled": True},
+                 lambda: {"complete": False, "outcome": "amber", "releases_fetched_this_run": 40, "pages": 2})
+    assert rec["fetch"].startswith("AMBER: the window is incomplete") and rec["result"] == "AMBER"
+
+
+@pytest.mark.parametrize("fetched,reason", [
+    ({"complete": False, "outcome": "fail", "fail_reason": "robots refusal"}, "robots refusal"),
+    ({"complete": False, "outcome": "fail", "fail_reason": "HTTP 400"}, "HTTP 400"),
+    ({"complete": False, "outcome": "fail", "fail_reason": "zero pages read"}, "zero pages read"),
+])
+def test_nightly_fails_the_night_on_a_hard_fetch_failure(tmp_path: Path, fetched, reason):
+    rec = _night(tmp_path, {**NCFG, "fetch_enabled": True}, lambda: fetched)
+    assert rec["fetch"] == f"FAIL: {reason}" and rec["result"] == "FAIL"
+
+
+@pytest.mark.parametrize("newurl", ["https://other.example.test/x", "http://ocds-api.example.test/x",
+                                    "https://ocds-api.example.test.evil.test/x"])
+def test_redirect_to_another_host_or_to_http_is_refused(newurl):
+    import urllib.request
+    h = od._SameHostRedirects("ocds-api.example.test")
+    req = urllib.request.Request("https://ocds-api.example.test/api")
+    with pytest.raises(od.RedirectRefused):
+        h.redirect_request(req, None, 302, "Found", {}, newurl)
+
+
+def test_redirect_on_the_same_https_host_is_allowed():
+    import urllib.request
+    h = od._SameHostRedirects("ocds-api.example.test")
+    req = urllib.request.Request("https://ocds-api.example.test/api")
+    out = h.redirect_request(req, None, 302, "Found", {}, "https://ocds-api.example.test/api2")
+    assert out.full_url == "https://ocds-api.example.test/api2"
+
+
+@pytest.mark.parametrize("api", ["https://ocds-api.example.test@evil.example.test/api/OCDSReleases",
+                                 "http://ocds-api.example.test/api/OCDSReleases"])
+def test_config_with_another_host_or_userinfo_or_http_is_refused(tmp_path: Path, api):
+    robots = api.split("/api/")[0] + "/robots.txt"
+    with pytest.raises(RuntimeError):
+        od.load_config(_write(tmp_path, {**CFG, "api_url": api, "robots_url": robots}))
+
+
+def test_config_whose_robots_is_on_another_host_is_refused(tmp_path: Path):
+    with pytest.raises(RuntimeError):
+        od.load_config(_write(tmp_path, {**CFG, "robots_url": "https://evil.example.test/robots.txt"}))
+
+
+def test_committed_fetch_config_hosts_agree():
+    from urllib.parse import urlsplit
+    cfg = od.load_config()
+    assert urlsplit(cfg["robots_url"]).hostname == urlsplit(cfg["api_url"]).hostname
+
+
+# --- critic follow-up -------------------------------------------------------------------------------------------
+
+class ShortWithNext(FakeApi):
+    """Page 1 comes back short but still carries links.next; later pages serve the rest."""
+
+    def __call__(self, url: str):
+        if url != ROBOTS and "PageNumber=1&" in url:
+            self.urls.append(url)
+            q = dict(p.split("=") for p in url.split("?", 1)[1].split("&"))
+            size = int(q["PageSize"])
+            return 200, json.dumps({"releases": self.releases[:size - 1], "links": {"next": "x"}}).encode()
+        return super().__call__(url)
+
+
+def test_a_short_200_page_that_has_links_next_is_not_the_end(tmp_path: Path):
+    api = ShortWithNext([release(i) for i in range(150)])
+    m, _ = fetch(tmp_path, api)
+    assert len(api.api_calls()) >= 2 and m["pages"][0]["releases"] == 99
+    assert any("PageNumber=2&" in u for u in api.api_calls())  # it went on to the next page
+
+
+class FlakyOnce(FakeApi):
+    """The first answer for page 1 is HTTP 500; the retry succeeds."""
+
+    def __init__(self, releases):
+        super().__init__(releases)
+        self.first = True
+
+    def __call__(self, url: str):
+        if url != ROBOTS and self.first:
+            self.first = False
+            self.urls.append(url)
+            return 500, b""
+        return super().__call__(url)
+
+
+def test_a_5xx_is_retried_with_backoff_before_splitting_or_skipping(tmp_path: Path):
+    api = FlakyOnce([release(i) for i in range(30)])
+    m, sleeps = fetch(tmp_path, api)
+    assert m["complete"] is True and m["releases"] == 30 and m["skipped_unreadable"] == 0 and m["splits"] == 0
+    assert m["retries"] == 1 and any(s > CFG["pause_seconds"] for s in sleeps)  # a back-off longer than the pause
+
+
+def test_the_request_timeout_shrinks_to_the_remaining_runtime(tmp_path: Path):
+    seen = []
+
+    class Timed(FakeApi):
+        def __call__(self, url: str, timeout: float = 90):
+            seen.append(timeout)
+            return super().__call__(url)
+    fetch(tmp_path, Timed([release(i) for i in range(10)]), {**CFG, "max_runtime_seconds": 30, "request_timeout_seconds": 90})
+    assert seen and all(t <= 30 for t in seen)
+
+
+def test_the_request_carries_the_date_to_bound(tmp_path: Path):
+    api = FakeApi([release(1)])
+    fetch(tmp_path, api)
+    assert all("dateTo=2026-12-09" in u and "dateFrom=2026-09-20" in u for u in api.api_calls())
+
+
+def _staged(tmp: Path, releases, **kw):
+    return od.run_fetch(cfg=CFG, today=date(2026, 12, 9), raw_root=tmp / "raw", rows_path=tmp / "w" / "r.jsonl",
+                        summary_path=tmp / "w" / "s.json", http_get=FakeApi(releases, **kw), sleep=lambda s: None, now=NOW)
+
+
+def test_a_failed_rerun_keeps_the_good_pages_of_the_earlier_run(tmp_path: Path):
+    first = _staged(tmp_path, [release(i, award=True) for i in range(20)])
+    assert first["complete"] is True
+    pages_before = sorted(p.name for p in (tmp_path / "raw").rglob("page-*.json"))
+    assert pages_before
+    (tmp_path / "raw" / od.STATE_NAME).unlink()  # the same window again (a complete run would move the window on)
+    second = _staged(tmp_path, [release(i) for i in range(20)], fail_all=True)
+    assert second["kept_previous_pages"] is True and second["outcome"] == "fail"
+    assert sorted(p.name for p in (tmp_path / "raw").rglob("page-*.json")) == pages_before
+    assert second["award_supplier_rows"] == 20  # the earlier staged awards are still there
+    assert not list((tmp_path / "raw").glob(".tmp-*")) and not list((tmp_path / "raw").glob(".old-*"))
+
+
+def test_a_better_rerun_replaces_the_earlier_pages(tmp_path: Path):
+    _staged(tmp_path, [release(i) for i in range(5)])
+    (tmp_path / "raw" / od.STATE_NAME).unlink()
+    again = _staged(tmp_path, [release(i) for i in range(40)])
+    assert again["kept_previous_pages"] is False and again["notices_distinct"] == 40

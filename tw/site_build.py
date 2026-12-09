@@ -240,10 +240,8 @@ def _replace_dir(tmp_dir: Path, out_dir: Path) -> None:
 
 
 def run_build(out_dir: Path, *, extra_rows: list[dict] | None = None,
-              municipal_buyers: set[str] | None = None, etenders_retrieved: str | None = None) -> dict:
+              municipal_buyers: set[str] | None = None) -> dict:
     inp = load_inputs(extra_rows)
-    if etenders_retrieved:  # CHG-TW-027: the date a complete eTenders fetch was last made (YYYY-MM-DD)
-        inp["etenders_retrieved"] = etenders_retrieved
     if extra_rows:  # CHG-TW-011: the input hash covers the national rows too
         h = hashlib.sha256(inp["input_sha256"].encode())
         for r in extra_rows:

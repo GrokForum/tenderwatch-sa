@@ -22,6 +22,9 @@ Nothing here publishes anything. Output goes to the git-ignored ``data/local/`` 
 from __future__ import annotations
 
 import hashlib
+import os
+import shutil
+import inspect
 import json
 import time
 import urllib.error
@@ -59,18 +62,45 @@ def load_config(path: Path = CONFIG) -> dict:
     cfg = json.loads(path.read_text(encoding="utf-8"))
     if cfg.get("env") != "DEV":
         raise RuntimeError("CHG-TW-027 config must name env DEV")
-    if urlsplit(cfg["api_url"]).scheme != "https" or urlsplit(cfg["robots_url"]).scheme != "https":
-        raise RuntimeError("CHG-TW-027 fetch URLs must be https")
+    for key in ("api_url", "robots_url"):
+        parts = urlsplit(cfg[key])
+        if parts.scheme != "https":
+            raise RuntimeError("CHG-TW-027 fetch URLs must be https")
+        if parts.username or parts.password or "@" in parts.netloc:
+            raise RuntimeError("CHG-TW-027 fetch URLs must not carry user information")
+    if urlsplit(cfg["robots_url"]).hostname != urlsplit(cfg["api_url"]).hostname:
+        raise RuntimeError("CHG-TW-027 robots.txt must be on the API host")
     if int(cfg["page_size"]) > 100:
         raise RuntimeError("page_size above 100 is refused by the API (HTTP 500)")
     return cfg
 
 
-def _http_get(url: str, *, user_agent: str, timeout: int = 90) -> tuple[int, bytes]:
-    """GET once; returns (status, body) for any HTTP status. Network errors raise. TLS is always verified."""
+class RedirectRefused(RuntimeError):
+    """The server redirected to another host (or to http); not followed."""
+
+
+class _SameHostRedirects(urllib.request.HTTPRedirectHandler):
+    """Follow a redirect only to the same host over https; anything else is refused."""
+
+    def __init__(self, host: str):
+        self.host = host
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        parts = urlsplit(newurl)
+        if parts.scheme != "https" or parts.netloc != self.host:
+            raise RedirectRefused("redirect to another host refused")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def _http_get(url: str, *, user_agent: str, timeout: float = 90) -> tuple[int, bytes]:
+    """GET once; returns (status, body) for any HTTP status. Network errors raise. TLS is always verified.
+    A redirect is followed only to the same host over https; a redirect elsewhere raises RedirectRefused."""
+    opener = urllib.request.build_opener(_SameHostRedirects(urlsplit(url).netloc))
     req = urllib.request.Request(url, headers={"User-Agent": user_agent, "Accept": "application/json, */*"})
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310 (https only, checked by caller)
+        with opener.open(req, timeout=timeout) as resp:  # noqa: S310 (https only, checked by caller)
+            if urlsplit(resp.geturl()).netloc != urlsplit(url).netloc:  # belt and braces after any redirect
+                raise RedirectRefused("answer came from another host")
             return resp.status, resp.read()
     except urllib.error.HTTPError as e:
         return e.code, e.read()
@@ -124,15 +154,19 @@ def fetch_delta(cfg: dict, date_from: date, date_to: date, raw_dir: Path, *,
     pause = float(cfg["pause_seconds"])
     log = FetchLog(SOURCE_ID)
     api_host = urlsplit(cfg["api_url"]).netloc
+    takes_timeout = "timeout" in inspect.signature(get).parameters
     manifest: dict = {
         "rfc": "CHG-TW-027", "source_id": SOURCE_ID, "api_url": cfg["api_url"], "licence": cfg["licence"],
         "learn_more": cfg["learn_more"], "date_from": date_from.isoformat(), "date_to": date_to.isoformat(),
         "started_sast": now().isoformat(timespec="seconds"), "page_size": int(cfg["page_size"]),
-        "pages": [], "releases": 0, "complete": False, "errors": [],
+        "pages": [], "releases": 0, "complete": False, "skipped_unreadable": 0, "errors": [],
     }
     raw_dir.mkdir(parents=True, exist_ok=True)
     requests_made = 0
     started_mono = time.monotonic()
+
+    def time_left() -> float:
+        return float(cfg["max_runtime_seconds"]) - (time.monotonic() - started_mono)
 
     def polite(url: str, ok_statuses: tuple[int, ...] = (200,)) -> tuple[int, bytes]:
         """One request after a pause; every request is logged, and an HTTP error status is an error event."""
@@ -141,7 +175,9 @@ def fetch_delta(cfg: dict, date_from: date, date_to: date, raw_dir: Path, *,
             sleep(pause)
         requests_made += 1
         try:
-            status, content = get(url)
+            left = time_left()
+            status, content = get(url, **({"timeout": max(1.0, min(float(cfg.get("request_timeout_seconds", 90)), left))}
+                                         if takes_timeout else {}))
         except Exception as e:  # noqa: BLE001
             log.error(url, e)
             raise
@@ -155,11 +191,14 @@ def fetch_delta(cfg: dict, date_from: date, date_to: date, raw_dir: Path, *,
         manifest.update(robots_check(cfg, lambda u: polite(u, (200, 404)), sleep))
     except FetchRefused as e:
         manifest["errors"].append(str(e))
+        manifest["robots_refused"] = True
+        manifest["outcome"] = "fail"
         manifest["finished_sast"] = now().isoformat(timespec="seconds")
         manifest["fetch_log"] = log.summary()
         _write_manifest(raw_dir, manifest)
         return manifest
-    state = {"end": False, "consecutive_leaf_failures": 0}
+    state = {"end": False, "consecutive_leaf_failures": 0, "hard_fail": None}
+    manifest["retries"] = 0
     sizes = [int(x) for x in cfg["split_sizes"]]  # e.g. [100, 50, 25, 5, 1]; each divides the one before
     manifest["skipped_unreadable"] = 0
     manifest["splits"] = 0
@@ -167,24 +206,40 @@ def fetch_delta(cfg: dict, date_from: date, date_to: date, raw_dir: Path, *,
     def page_url(offset: int, size: int) -> str:
         url = cfg["api_url"] + "?" + urlencode({"PageNumber": offset // size + 1, "PageSize": size,
                                                 "dateFrom": date_from.isoformat(), "dateTo": date_to.isoformat()})
-        if urlsplit(url).netloc != api_host:  # defensive: only the configured API host is ever requested
+        parts = urlsplit(url)
+        if parts.scheme != "https" or parts.netloc != api_host or parts.username:  # only the configured API host
             raise FetchRefused("request outside the configured API host")
         return url
 
     def read_range(offset: int, size: int, level: int) -> bool:
         """Fetch releases [offset, offset+size). A page the API cannot serve (HTTP 5xx, timeout) is split into
         smaller pages so one unreadable notice costs one notice, not a whole page. Returns False to stop."""
-        if time.monotonic() - started_mono > float(cfg["max_runtime_seconds"]):
+        if time_left() <= 0:
             manifest["errors"].append(f"stopped at max_runtime_seconds={cfg['max_runtime_seconds']}; the window is incomplete")
             return False
         if requests_made >= int(cfg["max_requests"]):
             manifest["errors"].append(f"stopped at max_requests={cfg['max_requests']}; the window is incomplete")
             return False
+        # A 5xx or a network error is retried with back-off (bounded) before the page is split or a notice is skipped.
         status, content, err = None, b"", None
-        try:
-            status, content = polite(page_url(offset, size))
-        except Exception as e:  # noqa: BLE001 - logged by polite
-            err = classify_error(e)[0]
+        for attempt in range(int(cfg.get("retries_5xx", 2)) + 1):
+            if attempt:
+                if time_left() <= pause * (2 ** attempt):
+                    break
+                sleep(pause * (2 ** attempt))
+                manifest["retries"] = manifest.get("retries", 0) + 1
+            status, content, err = None, b"", None
+            try:
+                status, content = polite(page_url(offset, size))
+            except RedirectRefused as e:
+                manifest["errors"].append(f"offset {offset} size {size}: {e}")
+                state["hard_fail"] = "redirect to another host refused"
+                return False
+            except Exception as e:  # noqa: BLE001 - logged by polite
+                err = classify_error(e)[0]
+                continue
+            if status == 200 or (status is not None and 400 <= status < 500):
+                break
         if status == 200:
             try:
                 data = json.loads(content)
@@ -202,11 +257,14 @@ def fetch_delta(cfg: dict, date_from: date, date_to: date, raw_dir: Path, *,
                                       "sha256_received": hashlib.sha256(content).hexdigest(),
                                       "bytes_received": len(content)})
             manifest["releases"] += len(releases)
-            if len(releases) < size or not (data.get("links") or {}).get("next"):
-                state["end"] = True
+            if not (data.get("links") or {}).get("next"):
+                state["end"] = True  # a short page that still has links.next is not the end
+            elif not releases:
+                state["end"] = True  # an empty page with a next link would loop forever: stop
             return True
         if status is not None and 400 <= status < 500:
             manifest["errors"].append(f"offset {offset} size {size}: HTTP {status}")
+            manifest["http_4xx"] = status
             return False
         reason = err or f"HTTP {status}"
         if level + 1 < len(sizes):
@@ -224,6 +282,7 @@ def fetch_delta(cfg: dict, date_from: date, date_to: date, raw_dir: Path, *,
         state["consecutive_leaf_failures"] += 1
         if state["consecutive_leaf_failures"] >= int(cfg["max_consecutive_failures"]):
             manifest["errors"].append("too many consecutive failures; the source looks down; stopping")
+            manifest["source_down"] = True
             return False
         return True
 
@@ -235,15 +294,36 @@ def fetch_delta(cfg: dict, date_from: date, date_to: date, raw_dir: Path, *,
             stopped = True
             break
         offset += top
-    manifest["complete"] = state["end"] and not stopped
-    # An unreadable single notice is an error entry but does not make the rest of the window untrustworthy;
-    # it is counted in skipped_unreadable and the window is reported as complete-with-skips.
-    manifest["complete_with_skips"] = manifest["complete"] and manifest["skipped_unreadable"] > 0
+    # Reached the end of the window (not stopped) and skipped nothing = complete. A window with skipped notices is
+    # not complete: it is recorded as complete_with_skips only; the state does not advance and the stamp never moves.
+    reached_end = state["end"] and not stopped
+    manifest["complete"] = reached_end and manifest["skipped_unreadable"] == 0
+    manifest["complete_with_skips"] = reached_end and manifest["skipped_unreadable"] > 0
+    manifest["outcome"] = classify_outcome(manifest, state.get("hard_fail"))
     manifest["finished_sast"] = now().isoformat(timespec="seconds")
     manifest["requests"] = requests_made
     manifest["fetch_log"] = log.summary()
     _write_manifest(raw_dir, manifest)
     return manifest
+
+
+def classify_outcome(manifest: dict, hard_fail: str | None = None) -> str:
+    """``ok`` (complete, no skips), ``amber`` (a fetch gap: time or request cap, unreadable notices, HTTP 5xx) or
+    ``fail`` (robots refusal, a redirect to another host, HTTP 4xx, or zero pages read). Reviewers' proposal, pending
+    the owner's decision."""
+    if manifest.get("robots_refused") or hard_fail or manifest.get("http_4xx") or not manifest.get("pages"):
+        return "fail"
+    return "ok" if manifest.get("complete") else "amber"
+
+
+def fail_reason(manifest: dict) -> str:
+    if manifest.get("robots_refused"):
+        return "robots refusal"
+    if any("redirect" in e for e in manifest.get("errors", [])):
+        return "redirect to another host refused"
+    if manifest.get("http_4xx"):
+        return f"HTTP {manifest['http_4xx']}"
+    return "zero pages read"
 
 
 def _write_manifest(raw_dir: Path, manifest: dict) -> None:
@@ -351,6 +431,30 @@ def summarise_delta(manifest: dict, chosen: list[tuple[str, dict]], rows: list[d
     }
 
 
+def _staged_releases(d: Path) -> int:
+    m = d / MANIFEST_NAME
+    if not m.is_file():
+        return 0
+    return int(json.loads(m.read_text(encoding="utf-8")).get("releases", 0))
+
+
+def _swap_dir(new: Path, target: Path) -> None:
+    """Replace ``target`` with ``new``. The old directory is moved aside first and put back if the swap fails."""
+    target.parent.mkdir(parents=True, exist_ok=True)
+    backup = target.parent / f".old-{target.name}-{os.getpid()}"
+    shutil.rmtree(backup, ignore_errors=True)
+    had = target.exists()
+    if had:
+        os.replace(target, backup)
+    try:
+        os.replace(new, target)
+    except OSError:
+        if had:
+            os.replace(backup, target)
+        raise
+    shutil.rmtree(backup, ignore_errors=True)
+
+
 def read_state(raw_root: Path) -> dict:
     p = raw_root / STATE_NAME
     return json.loads(p.read_text(encoding="utf-8")) if p.is_file() else {}
@@ -366,10 +470,18 @@ def run_fetch(*, cfg: dict | None = None, today: date | None = None, raw_root: P
     today = today or now().date()
     date_from, date_to = window_for(cfg, today, read_state(raw_root))
     raw_dir = raw_root / f"{date_from.isoformat()}_{date_to.isoformat()}"
-    if raw_dir.exists():  # a re-run of the same window replaces that window's pages (never mixes two fetches)
-        for p in raw_dir.glob("page-*.json"):
-            p.unlink()
-    manifest = fetch_delta(cfg, date_from, date_to, raw_dir, http_get=http_get, sleep=sleep, now=now)
+    # A re-run never deletes good pages before it has something better: it writes to a temporary directory and
+    # replaces the window only if the new run read at least as many releases as the pages already staged there.
+    tmp_dir = raw_root / f".tmp-{raw_dir.name}-{os.getpid()}"
+    shutil.rmtree(tmp_dir, ignore_errors=True)
+    manifest = fetch_delta(cfg, date_from, date_to, tmp_dir, http_get=http_get, sleep=sleep, now=now)
+    kept_previous = False
+    if _staged_releases(tmp_dir) >= _staged_releases(raw_dir) and _staged_releases(tmp_dir) > 0:
+        _swap_dir(tmp_dir, raw_dir)
+    else:
+        kept_previous = raw_dir.is_dir() and _staged_releases(raw_dir) > 0
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+    manifest["kept_previous_pages"] = kept_previous
     if manifest["complete"]:
         _write_json(raw_root / STATE_NAME, {"last_complete_to": date_to.isoformat()})
     retrieved = now().strftime("%Y-%m-%d %H:%M SAST (Africa/Johannesburg)")
@@ -378,6 +490,10 @@ def run_fetch(*, cfg: dict | None = None, today: date | None = None, raw_root: P
     rows_path.write_text("".join(json.dumps(r, ensure_ascii=False, sort_keys=True) + "\n" for r in rows), encoding="utf-8")
     summary["error_kinds"] = sorted({e.split(":", 1)[-1].strip().split(" (")[0] for e in manifest["errors"]})
     summary["fetched_at_sast"] = retrieved
+    summary["outcome"] = manifest.get("outcome") or classify_outcome(manifest)
+    summary["fail_reason"] = fail_reason(manifest) if summary["outcome"] == "fail" else None
+    summary["kept_previous_pages"] = manifest.get("kept_previous_pages", False)
+    summary["retries_5xx"] = manifest.get("retries", 0)
     _write_json(summary_path, summary)
     return summary
 

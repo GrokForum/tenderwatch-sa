@@ -15,7 +15,8 @@ Steps (each one is recorded):
                  (never force). Otherwise "dry-run": nothing is copied, committed or pushed.
   6. check_live  read-only check of the live site against tonight's build (tw/check_live.py)
   7. record      append one line to results.csv and write YYYY-MM-DD.json, under data/local/nightly/ and on the
-                 log branch (a git worktree at data/local/nightly-log/); the log branch is pushed only if
+                 log branch (a git worktree at data/local/nightly-log/; CHG-TW-029: if that branch is checked out in
+                 another worktree, the commit is made with git plumbing instead); the log branch is pushed only if
                  "push_log": true; the push destination is pending a later reviewed decision
 
 A night is PASS only if every step passed and the live site serves tonight's build. Only a scheduled run on
@@ -24,6 +25,9 @@ main counts for the streak; a manual run is recorded with trigger "manual".
 from __future__ import annotations
 
 import csv
+import io
+import os
+import tempfile
 import json
 import re
 import shutil
@@ -193,9 +197,93 @@ def write_record(rec: dict, directory: Path) -> None:
                                                                 encoding="utf-8")
 
 
+def _record_files(rec: dict, previous_csv: bytes | None) -> dict[str, bytes]:
+    """CHG-TW-029: the files one run adds to the log, as {path: bytes}, the same as write_record would write."""
+    buf = io.StringIO()
+    w = csv.DictWriter(buf, fieldnames=CSV_FIELDS, lineterminator="\n")
+    if previous_csv is None:
+        w.writeheader()
+    w.writerow({k: rec.get(k, "") for k in CSV_FIELDS})
+    suffix = "" if rec["trigger"] == "scheduled" else "-manual-" + rec["started_sast"][11:19].replace(":", "")
+    return {"nightly/results.csv": (previous_csv or b"") + buf.getvalue().encode("utf-8"),
+            f"nightly/{rec['date_sast']}{suffix}.json": (json.dumps(rec, indent=2, sort_keys=True) + "\n").encode("utf-8")}
+
+
+def _log_branch_worktree(branch: str, run: Runner, root: Path) -> Path | None:
+    """The worktree that has the log branch checked out, if any (from the worktree list in porcelain form)."""
+    listing = _git(["worktree", "list", "--porcelain"], root, run)
+    current: Path | None = None
+    for line in listing.splitlines():
+        if line.startswith("worktree "):
+            current = Path(line[len("worktree "):])
+        elif line.strip() == f"branch refs/heads/{branch}" and current is not None:
+            return current
+    return None
+
+
+def _git_raw(args: list[str], cwd: Path, run: Runner, data: bytes | None = None, env: dict | None = None) -> bytes:
+    p = run(["git", *args], cwd=cwd, input=data, capture_output=True, timeout=300, env=env)
+    if p.returncode != 0:
+        err = p.stderr.decode("utf-8", "replace") if isinstance(p.stderr, bytes) else (p.stderr or "")
+        raise RuntimeError(f"git {args[0]} failed ({p.returncode}): {err.strip()[:200]}")
+    return p.stdout if isinstance(p.stdout, bytes) else (p.stdout or "").encode("utf-8")
+
+
+def commit_log_without_worktree(rec: dict, cfg: dict, holder: Path, run: Runner = subprocess.run,
+                                root: Path = ROOT) -> str:
+    """CHG-TW-029: add this run's record to the log branch with git plumbing (temporary index, hash-object,
+    write-tree, commit-tree, compare-and-swap update-ref), because the branch is checked out in another worktree
+    and git refuses a second checkout of it. Never forces, rebases, resets or removes any worktree.
+
+    The other worktree's index and files are then moved forward to the new commit with a two-tree read-tree
+    merge, which refuses rather than overwrite local changes there. If that fails, the branch is moved back to
+    where it was (only if it still points at this run's commit), so the other worktree is not left out of step.
+    """
+    branch = cfg["log_branch"]
+    ref = f"refs/heads/{branch}"
+    old = _git(["rev-parse", "--verify", ref], root, run)
+    prev = run(["git", "show", f"{old}:nightly/results.csv"], cwd=root, capture_output=True, timeout=300)
+    previous_csv = (prev.stdout if isinstance(prev.stdout, bytes) else (prev.stdout or "").encode("utf-8")) \
+        if prev.returncode == 0 else None
+    with tempfile.TemporaryDirectory(prefix="tw-log-index-") as tmp:
+        env = {**os.environ, "GIT_INDEX_FILE": str(Path(tmp) / "index")}
+        _git_raw(["read-tree", old], root, run, env=env)
+        for path, data in _record_files(rec, previous_csv).items():
+            blob = _git_raw(["hash-object", "-w", "--stdin"], root, run, data=data).decode().strip()
+            _git_raw(["update-index", "--add", "--cacheinfo", f"100644,{blob},{path}"], root, run, env=env)
+        tree = _git_raw(["write-tree"], root, run, env=env).decode().strip()
+    msg = f"nightly {rec['date_sast']} {rec['trigger']}: {rec['result']} (CHG-TW-007)"
+    new = _git(["-c", f"user.name={PUBLISHER_NAME}", "-c", f"user.email={PUBLISHER_EMAIL}",
+                "commit-tree", tree, "-p", old, "-m", msg], root, run)
+    _git(["update-ref", "-m", msg, ref, new, old], root, run)  # compare-and-swap: fails if the branch moved
+    try:
+        _git_raw(["read-tree", "-m", "-u", old, new], holder, run)
+    except (RuntimeError, OSError) as e:
+        back = run(["git", "update-ref", "-m", "CHG-TW-029: undo, log worktree not moved forward", ref, old, new],
+                   cwd=root, capture_output=True, text=True, timeout=300)
+        undone = "branch moved back" if back.returncode == 0 else "branch NOT moved back (it moved on)"
+        raise RuntimeError(f"log branch is checked out in another worktree with local changes there; {undone}; {e}")
+    if cfg.get("push_log") is True:
+        _git(["push", "origin", branch], root, run)  # plain push, never force; push_log stays false until the owner's GO
+        return "committed and pushed (log branch checked out in another worktree)"
+    return "committed (not pushed; log branch checked out in another worktree)"
+
+
 def commit_log(rec: dict, cfg: dict, run: Runner = subprocess.run, root: Path = ROOT,
                worktree: Path = LOG_WORKTREE) -> str:
-    wt = ensure_log_worktree(cfg["log_branch"], run, root, worktree)
+    branch = cfg["log_branch"]
+    if not (worktree / ".git").exists():
+        holder = _log_branch_worktree(branch, run, root)
+        if holder is not None and holder.resolve() != worktree.resolve():
+            if holder.resolve() == root.resolve():
+                # This checkout itself has the log branch checked out: moving its files forward would swap
+                # the working tree to the log branch's files. Refuse and leave everything as it is.
+                raise RuntimeError("log branch is checked out in this checkout itself; log not committed")
+            if holder.is_dir():
+                return commit_log_without_worktree(rec, cfg, holder, run, root)
+            # The registered worktree's directory is gone (stale registration): drop only stale registrations.
+            _git(["worktree", "prune"], root, run)
+    wt = ensure_log_worktree(branch, run, root, worktree)
     write_record(rec, wt / "nightly")
     _git(["add", "-A"], wt, run)
     _git(["commit", "-q", "-m", f"nightly {rec['date_sast']} {rec['trigger']}: {rec['result']} (CHG-TW-007)"], wt, run)

@@ -675,3 +675,29 @@ console.log("ok");
     result = subprocess.run(["node", str(runner), str(js)], check=False, capture_output=True, text=True, timeout=15)
     assert result.returncode == 0, result.stderr or result.stdout
     assert "ok" in result.stdout
+
+
+# --- CHG-TW-031: shared watch-site privacy rules on the privacy notice ------
+
+WATCH_PRIVACY_RULES = (
+    "Politicians, officials and very public figures are named in their public role, with sources, even when they're accused or caught up in a scandal over public funds. The same rule applies on every site.",
+    "People convicted by a court may be named.",
+    'Private people who are accused, arrested or out on bail get initials or a description, like "a man, 34". Junior police officers count as private people here.',
+    "Children are never named and their school is never given, whether they're a victim, a witness or accused, living or dead. We only link the article.",
+    "Dead adults may be named the way the source names them.",
+    "Places stay at town or police-station level, with no suburb, village, street, farm name or mall.",
+    "Private people are never doxxed. That means no home address, phone, email, ID number, account details or family members.",
+    "Source links are always kept and never dropped. If a link's address or headline breaks these rules, only our link text changes, to the outlet and date.",
+    "Claims stay marked Alleged until they're proven or a court rules, and every fact has a source.",
+    "Anything naming a private person gets a privacy review before it's published. Corrections and removal requests go to privacy@grokforum.site.",
+)
+
+
+def test_privacy_page_lists_the_ten_watch_privacy_rules_verbatim(tmp_path: Path):
+    site.build_site(fixture_rows(), tmp_path, etenders_retrieved="2026-10-19")
+    priv = (tmp_path / "privacy" / "index.html").read_text(encoding="utf-8")
+    assert '<section id="watch-rules">' in priv
+    block = priv.split('<section id="watch-rules">', 1)[1].split("</section>", 1)[0]
+    items = re.findall(r"<li>(.*?)</li>", block, flags=re.S)
+    assert items == list(WATCH_PRIVACY_RULES)
+    assert block.index("<ol>") < block.index("<li>")

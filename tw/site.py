@@ -678,6 +678,20 @@ def render_privacy(*, etenders_retrieved: str = "") -> str:
 <p>You can ask whether we hold information about you, and ask for a copy of it, by e-mail to {m}.</p>
 <p>You can ask for a correction of your information, or object to its processing, by e-mail to {m}.</p>
 <p>You can also complain to the <a href="{INFO_REGULATOR_URL}">Information Regulator (South Africa)</a>.</p></section>
+<section id="watch-rules"><h2>9. Watch-site privacy rules</h2>
+<p>The shared watch-site privacy rules apply on every watch site and are published here word for word.</p>
+<ol>
+<li>Politicians, officials and very public figures are named in their public role, with sources, even when they're accused or caught up in a scandal over public funds. The same rule applies on every site.</li>
+<li>People convicted by a court may be named.</li>
+<li>Private people who are accused, arrested or out on bail get initials or a description, like "a man, 34". Junior police officers count as private people here.</li>
+<li>Children are never named and their school is never given, whether they're a victim, a witness or accused, living or dead. We only link the article.</li>
+<li>Dead adults may be named the way the source names them.</li>
+<li>Places stay at town or police-station level, with no suburb, village, street, farm name or mall.</li>
+<li>Private people are never doxxed. That means no home address, phone, email, ID number, account details or family members.</li>
+<li>Source links are always kept and never dropped. If a link's address or headline breaks these rules, only our link text changes, to the outlet and date.</li>
+<li>Claims stay marked Alleged until they're proven or a court rules, and every fact has a source.</li>
+<li>Anything naming a private person gets a privacy review before it's published. Corrections and removal requests go to privacy@grokforum.site.</li>
+</ol></section>
 """.strip()
     return page("Privacy and contact", body, etenders_retrieved=etenders_retrieved)
 

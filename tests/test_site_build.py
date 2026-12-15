@@ -711,3 +711,43 @@ def test_method_page_points_to_the_watch_privacy_rules(tmp_path: Path):
     assert '<a href="/privacy/#watch-rules">watch-site privacy rules</a>' in method
     assert '<section id="watch-rules">' in priv
     assert "Reported, Unconfirmed" in method
+
+
+# SHA-256 of the ten watch-site privacy rules as the site renders them: the ten rule texts
+# (numbering and list markup removed, HTML entities unescaped), in order, joined with "\n",
+# with no trailing newline, encoded as UTF-8.
+WATCH_PRIVACY_RULES_SHA256 = "0c19ada087cacbe9e613459ee59a2747350b0bb63e856a206e8eb9825f80037b"
+
+
+def _rendered_rules(priv: str) -> list[str]:
+    block = priv.split('<section id="watch-rules">', 1)[1].split("</ol>", 1)[0]
+    return [html.unescape(x) for x in re.findall(r"<li>(.*?)</li>", block, flags=re.S)]
+
+
+def test_rendered_watch_privacy_rules_match_the_pinned_sha256(tmp_path: Path):
+    site.build_site(fixture_rows(), tmp_path, etenders_retrieved="2026-10-19")
+    priv = (tmp_path / "privacy" / "index.html").read_text(encoding="utf-8")
+    items = _rendered_rules(priv)
+    assert len(items) == 10
+    assert hashlib.sha256("\n".join(items).encode("utf-8")).hexdigest() == WATCH_PRIVACY_RULES_SHA256
+
+
+def test_naming_and_masking_sentences_point_to_section_9(tmp_path: Path):
+    site.build_site(fixture_rows(), tmp_path, etenders_retrieved="2026-10-19")
+    priv = (tmp_path / "privacy" / "index.html").read_text(encoding="utf-8")
+    method = (tmp_path / "method" / "index.html").read_text(encoding="utf-8")
+    # MF1: privacy notice, section 2
+    assert ("A supplier whose name is a person's name is treated as a private person unless the person is a "
+            "politician, official or very public figure, was convicted by a court, or is a dead adult; "
+            "see section 9.") in priv
+    assert "<li>A personal-looking name is masked by default: its first character" in priv
+    assert "Naming follows the watch-site privacy rules in section 9." in priv
+    assert "<li>A personal-looking name is masked: " not in priv
+    # MF2: method page, "What each row shows"
+    assert ('(for example "(Pty) Ltd" or "CC"), unless the watch-site privacy rules allow the name to be shown.'
+            in method)
+    assert "<li>By default, a personal-looking name, and a company name held for privacy, is masked to a fixed 7" in method
+    assert "<li>A personal-looking name, and a company name held for privacy, is masked" not in method
+    # C1: label mapping next to the rules list
+    section = priv.split('<section id="watch-rules">', 1)[1].split("</section>", 1)[0]
+    assert "<p>On this site, Alleged covers items labelled Reported or Unconfirmed.</p>" in section

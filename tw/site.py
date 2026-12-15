@@ -618,9 +618,9 @@ def render_method(model: Mapping, *, etenders_retrieved: str) -> str:
 </ul>
 <h2>What each row shows</h2>
 <ul>
-<li>A supplier is named only when a source gives its legal form (for example "(Pty) Ltd" or "CC"). The name carries its fact label.</li>
+<li>A supplier is named only when a source gives its legal form (for example "(Pty) Ltd" or "CC"), unless the watch-site privacy rules allow the name to be shown. The name carries its fact label.</li>
 <li>A name with no legal-form suffix in any source shows "{NAME_PENDING}" until a two-person check finds it is not a personal name.</li>
-<li>A personal-looking name, and a company name held for privacy, is masked to a fixed 7 characters: its first character, five asterisks and its last character. A masked row shows only the buyer, award date and usable value, cites the source at register level, and shows no tender reference, identifier, registration detail or indicator.</li>
+<li>By default, a personal-looking name, and a company name held for privacy, is masked to a fixed 7 characters: its first character, five asterisks and its last character. A masked row shows only the buyer, award date and usable value, cites the source at register level, and shows no tender reference, identifier, registration detail or indicator.</li>
 <li>A row where the sources disagree on the name is withheld and counted until it is checked.</li>
 <li>Registration year: <code>Year: YYYY, Confirmed</code> when a registration year is confirmed by two independent details; <code>{E(YEAR_PLACEHOLDER)}</code> when a year is tracked but not confirmed (no digit is shown); <code>{E(YEAR_UNKNOWN)}</code> otherwise; <code>{E(YEAR_MASKED_ROW)}</code> on masked personal-looking rows.</li>
 </ul>
@@ -657,8 +657,8 @@ def render_privacy(*, etenders_retrieved: str = "") -> str:
 <section id="data"><h2>2. What data it shows</h2>
 <ul>
 <li>Tender award records as National Treasury's eTenders portal and the City of Cape Town publish them, each with a link to its source (see <a href="/method/">Sources and method</a>).</li>
-<li>A supplier is named only when a source shows it is a company or another juristic person.</li>
-<li>A personal-looking name is masked: its first character, five asterisks, then its last character. Some company names are masked the same way.</li>
+<li>A supplier is named only when a source shows it is a company or another juristic person. A supplier whose name is a person's name is treated as a private person unless the person is a politician, official or very public figure, was convicted by a court, or is a dead adult; see section 9.</li>
+<li>A personal-looking name is masked by default: its first character, five asterisks, then its last character. Some company names are masked the same way. Naming follows the watch-site privacy rules in section 9.</li>
 <li>The site never shows ID numbers, home addresses, personal phone numbers or personal e-mail addresses.</li>
 </ul></section>
 <section id="purpose"><h2>3. Purpose and basis</h2>
@@ -691,7 +691,8 @@ def render_privacy(*, etenders_retrieved: str = "") -> str:
 <li>Source links are always kept and never dropped. If a link's address or headline breaks these rules, only our link text changes, to the outlet and date.</li>
 <li>Claims stay marked Alleged until they're proven or a court rules, and every fact has a source.</li>
 <li>Anything naming a private person gets a privacy review before it's published. Corrections and removal requests go to privacy@grokforum.site.</li>
-</ol></section>
+</ol>
+<p>On this site, Alleged covers items labelled Reported or Unconfirmed.</p></section>
 """.strip()
     return page("Privacy and contact", body, etenders_retrieved=etenders_retrieved)
 

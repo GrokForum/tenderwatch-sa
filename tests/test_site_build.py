@@ -701,3 +701,13 @@ def test_privacy_page_lists_the_ten_watch_privacy_rules_verbatim(tmp_path: Path)
     items = re.findall(r"<li>(.*?)</li>", block, flags=re.S)
     assert items == list(WATCH_PRIVACY_RULES)
     assert block.index("<ol>") < block.index("<li>")
+
+
+def test_method_page_points_to_the_watch_privacy_rules(tmp_path: Path):
+    site.build_site(fixture_rows(), tmp_path, etenders_retrieved="2026-10-19")
+    method = (tmp_path / "method" / "index.html").read_text(encoding="utf-8")
+    priv = (tmp_path / "privacy" / "index.html").read_text(encoding="utf-8")
+    assert "Private individuals are not identified." not in method
+    assert '<a href="/privacy/#watch-rules">watch-site privacy rules</a>' in method
+    assert '<section id="watch-rules">' in priv
+    assert "Reported, Unconfirmed" in method

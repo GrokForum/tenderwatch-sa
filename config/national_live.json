@@ -1,0 +1,19 @@
+{
+  "rfc": "CHG-TW-032",
+  "env": "DEV",
+  "scope": "national",
+  "basis": "Owner GO (t1357u, 19 Dec 2026) on the 15 Dec 2026 roadmap item: restart TenderWatch and take it national using the live eTenders OCDS feed.",
+  "sources": {
+    "live_api_url": "https://ocds-api.etenders.gov.za/api/OCDSReleases",
+    "robots_url": "https://ocds-api.etenders.gov.za/robots.txt",
+    "pinned_publication_page": "https://data.open-contracting.org/en/publication/143",
+    "learn_more": "https://data.etenders.gov.za/Home/LearnMore",
+    "licence": "Open Data Commons Public Domain Dedication and Licence (PDDL); keep attribution and a link to National Treasury eTenders."
+  },
+  "privacy_rules": "Ten shared watch-site privacy rules (t1311u); business and trading names of companies and juristic persons stay public (16 Dec 2026 settlement); private accused/arrested/on-bail individuals by initials; no doxxing; privacy@grokforum.site is the only published contact.",
+  "indexing": "off",
+  "publish_enabled": false,
+  "push_log": false,
+  "municipal_buyer_pattern": "(?i)(\\bmunicipality\\b|\\bmetropolitan\\b|^city of )",
+  "min_total_rows": 9000
+}

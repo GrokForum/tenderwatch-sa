@@ -607,7 +607,7 @@ def render_method(model: Mapping, *, etenders_retrieved: str) -> str:
 <p>{SITE_NAME} is a DRAFT built only from the public record and presented as found. Award data comes from the National Treasury eTenders portal and from the City of Cape Town's published award registers, each cited to its document. A company's legal form comes from its name, which the Companies Act requires to end with an expression such as "(Pty) Ltd" (s11(3)(c)), and every company must print its name and registration number on its notices and publications (s32(4)). The Companies and Intellectual Property Commission must make the information in its registers efficiently and effectively available to the public (Companies Act s187(4)(c); Companies Regulations, 2011, reg 174(1)(b)). Indicators are patterns in the public record, not findings about anyone. How people are named on this site is set out in the <a href="/privacy/#watch-rules">watch-site privacy rules</a> on the privacy page.</p>
 <h2>Sources</h2>
 <ul>
-<li><a href="{ETENDERS_DATASET_URL}">National Treasury eTenders OCDS data, via the Open Contracting data registry (publication 143)</a>, retrieved {E(etenders_retrieved)}. Attribution: National Treasury, Office of the Chief Procurement Officer. Publication policy: <a href="{ETENDERS_POLICY_URL}">eTenders "Learn more"</a> (the portal also states Creative Commons BY 4.0).</li>
+<li><a href="{ETENDERS_DATASET_URL}">National Treasury eTenders OCDS data, via the Open Contracting data registry (publication 143)</a> and the <a href="https://ocds-api.etenders.gov.za/api/OCDSReleases">National Treasury eTenders OCDS public API</a>, retrieved {E(etenders_retrieved)}. Attribution: National Treasury, Office of the Chief Procurement Officer. Publication policy: <a href="{ETENDERS_POLICY_URL}">eTenders "Learn more"</a> (Open Data Commons PDDL; the portal also states Creative Commons BY 4.0).</li>
 <li><a href="{CITY_INDEX_URL}">City of Cape Town, tenders awarded registers</a> (monthly PDFs, each linked on the rows it supports). {CITY_ACK}</li>
 </ul>
 <h2>Fact labels</h2>
@@ -658,6 +658,7 @@ def render_privacy(*, etenders_retrieved: str = "") -> str:
 <ul>
 <li>Tender award records as National Treasury's eTenders portal and the City of Cape Town publish them, each with a link to its source (see <a href="/method/">Sources and method</a>).</li>
 <li>A supplier is named only when a source shows it is a company or another juristic person. A supplier whose name is a person's name is treated as a private person unless the person is a politician, official or very public figure, was convicted by a court, or is a dead adult; see section 9.</li>
+<li>Business and trading names of companies and juristic persons stay public.</li>
 <li>A personal-looking name is masked by default: its first character, five asterisks, then its last character. Some company names are masked the same way. Naming follows the watch-site privacy rules in section 9.</li>
 <li>The site never shows ID numbers, home addresses, personal phone numbers or personal e-mail addresses.</li>
 </ul></section>

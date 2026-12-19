@@ -20,6 +20,7 @@ from tw.config import ROOT, load_config, ocds_input_path
 from tw.ocds import iter_awards
 from tw.pilot import apply_classification
 from tw.popia import EMAIL_RE, SA_ID_RE, assert_clean
+from tw.public_scan import ADDRESS_RE, LOADED_WORDS_RE, SA_PHONE_RE
 from tw.supplier_type import assert_no_silent_hide
 
 CONFIG = ROOT / "config" / "national.json"
@@ -63,16 +64,24 @@ REDACTABLE = ("tender_title", "tender_id")
 
 
 def redact_id_like(rows: list[dict]) -> int:
-    """Blank a tender title or id that looks like an SA ID number or an email (POPIA, fail safe).
+    """Blank a tender title or id that looks like an SA ID, email, SA phone, street address, or loaded wording.
 
-    A 13-digit tender reference can be a legitimate number, but it cannot be told apart from an ID number, so it
-    is not shown. A supplier name with such a value is not redacted here: assert_clean then stops the stage.
+    A 13-digit tender reference or 10-digit code can be a legitimate number, but it cannot be told apart from
+    personal information (POPIA, fail safe), so it is not shown. Raw buyer tender descriptions that trigger the
+    site's neutral-wording gate are also blanked. A supplier name with PII is not redacted here: assert_clean
+    then stops the stage.
     """
     n = 0
     for r in rows:
         for k in REDACTABLE:
             v = r.get(k)
-            if isinstance(v, str) and (SA_ID_RE.search(v) or EMAIL_RE.search(v)):
+            if isinstance(v, str) and (
+                SA_ID_RE.search(v)
+                or EMAIL_RE.search(v)
+                or SA_PHONE_RE.search(v)
+                or ADDRESS_RE.search(v)
+                or LOADED_WORDS_RE.search(v)
+            ):
                 r[k] = None
                 r.setdefault("popia_redacted", []).append(k)
                 n += 1

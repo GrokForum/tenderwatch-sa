@@ -675,3 +675,79 @@ console.log("ok");
     result = subprocess.run(["node", str(runner), str(js)], check=False, capture_output=True, text=True, timeout=15)
     assert result.returncode == 0, result.stderr or result.stdout
     assert "ok" in result.stdout
+
+
+# --- CHG-TW-031: shared watch-site privacy rules on the privacy notice ------
+
+WATCH_PRIVACY_RULES = (
+    "Politicians, officials and very public figures are named in their public role, with sources, even when they're accused or caught up in a scandal over public funds. The same rule applies on every site.",
+    "People convicted by a court may be named.",
+    'Private people who are accused, arrested or out on bail get initials or a description, like "a man, 34". Junior police officers count as private people here.',
+    "Children are never named and their school is never given, whether they're a victim, a witness or accused, living or dead. We only link the article.",
+    "Dead adults may be named the way the source names them.",
+    "Places stay at town or police-station level, with no suburb, village, street, farm name or mall.",
+    "Private people are never doxxed. That means no home address, phone, email, ID number, account details or family members.",
+    "Source links are always kept and never dropped. If a link's address or headline breaks these rules, only our link text changes, to the outlet and date.",
+    "Claims stay marked Alleged until they're proven or a court rules, and every fact has a source.",
+    "Anything naming a private person gets a privacy review before it's published. Corrections and removal requests go to privacy@grokforum.site.",
+)
+
+
+def test_privacy_page_lists_the_ten_watch_privacy_rules_verbatim(tmp_path: Path):
+    site.build_site(fixture_rows(), tmp_path, etenders_retrieved="2026-10-19")
+    priv = (tmp_path / "privacy" / "index.html").read_text(encoding="utf-8")
+    assert '<section id="watch-rules">' in priv
+    block = priv.split('<section id="watch-rules">', 1)[1].split("</section>", 1)[0]
+    items = re.findall(r"<li>(.*?)</li>", block, flags=re.S)
+    assert items == list(WATCH_PRIVACY_RULES)
+    assert block.index("<ol>") < block.index("<li>")
+
+
+def test_method_page_points_to_the_watch_privacy_rules(tmp_path: Path):
+    site.build_site(fixture_rows(), tmp_path, etenders_retrieved="2026-10-19")
+    method = (tmp_path / "method" / "index.html").read_text(encoding="utf-8")
+    priv = (tmp_path / "privacy" / "index.html").read_text(encoding="utf-8")
+    assert "Private individuals are not identified." not in method
+    assert '<a href="/privacy/#watch-rules">watch-site privacy rules</a>' in method
+    assert '<section id="watch-rules">' in priv
+    assert "Reported, Unconfirmed" in method
+
+
+# SHA-256 of the ten watch-site privacy rules as the site renders them: the ten rule texts
+# (numbering and list markup removed, HTML entities unescaped), in order, joined with "\n",
+# with no trailing newline, encoded as UTF-8.
+WATCH_PRIVACY_RULES_SHA256 = "0c19ada087cacbe9e613459ee59a2747350b0bb63e856a206e8eb9825f80037b"
+
+
+def _rendered_rules(priv: str) -> list[str]:
+    block = priv.split('<section id="watch-rules">', 1)[1].split("</ol>", 1)[0]
+    return [html.unescape(x) for x in re.findall(r"<li>(.*?)</li>", block, flags=re.S)]
+
+
+def test_rendered_watch_privacy_rules_match_the_pinned_sha256(tmp_path: Path):
+    site.build_site(fixture_rows(), tmp_path, etenders_retrieved="2026-10-19")
+    priv = (tmp_path / "privacy" / "index.html").read_text(encoding="utf-8")
+    items = _rendered_rules(priv)
+    assert len(items) == 10
+    assert hashlib.sha256("\n".join(items).encode("utf-8")).hexdigest() == WATCH_PRIVACY_RULES_SHA256
+
+
+def test_naming_and_masking_sentences_point_to_section_9(tmp_path: Path):
+    site.build_site(fixture_rows(), tmp_path, etenders_retrieved="2026-10-19")
+    priv = (tmp_path / "privacy" / "index.html").read_text(encoding="utf-8")
+    method = (tmp_path / "method" / "index.html").read_text(encoding="utf-8")
+    # MF1: privacy notice, section 2
+    assert ("A supplier whose name is a person's name is treated as a private person unless the person is a "
+            "politician, official or very public figure, was convicted by a court, or is a dead adult; "
+            "see section 9.") in priv
+    assert "<li>A personal-looking name is masked by default: its first character" in priv
+    assert "Naming follows the watch-site privacy rules in section 9." in priv
+    assert "<li>A personal-looking name is masked: " not in priv
+    # MF2: method page, "What each row shows"
+    assert ('(for example "(Pty) Ltd" or "CC"), unless the watch-site privacy rules allow the name to be shown.'
+            in method)
+    assert "<li>By default, a personal-looking name, and a company name held for privacy, is masked to a fixed 7" in method
+    assert "<li>A personal-looking name, and a company name held for privacy, is masked" not in method
+    # C1: label mapping next to the rules list
+    section = priv.split('<section id="watch-rules">', 1)[1].split("</section>", 1)[0]
+    assert "<p>On this site, Alleged covers items labelled Reported or Unconfirmed.</p>" in section

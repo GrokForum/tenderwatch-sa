@@ -604,7 +604,7 @@ def render_index(model: Mapping, *, etenders_retrieved: str) -> str:
 def render_method(model: Mapping, *, etenders_retrieved: str) -> str:
     body = f"""
 <h1>Sources and method (DRAFT)</h1>
-<p>{SITE_NAME} is a DRAFT built only from the public record and presented as found. Award data comes from the National Treasury eTenders portal and from the City of Cape Town's published award registers, each cited to its document. A company's legal form comes from its name, which the Companies Act requires to end with an expression such as "(Pty) Ltd" (s11(3)(c)), and every company must print its name and registration number on its notices and publications (s32(4)). The Companies and Intellectual Property Commission must make the information in its registers efficiently and effectively available to the public (Companies Act s187(4)(c); Companies Regulations, 2011, reg 174(1)(b)). Indicators are patterns in the public record, not findings about anyone. Private individuals are not identified.</p>
+<p>{SITE_NAME} is a DRAFT built only from the public record and presented as found. Award data comes from the National Treasury eTenders portal and from the City of Cape Town's published award registers, each cited to its document. A company's legal form comes from its name, which the Companies Act requires to end with an expression such as "(Pty) Ltd" (s11(3)(c)), and every company must print its name and registration number on its notices and publications (s32(4)). The Companies and Intellectual Property Commission must make the information in its registers efficiently and effectively available to the public (Companies Act s187(4)(c); Companies Regulations, 2011, reg 174(1)(b)). Indicators are patterns in the public record, not findings about anyone. How people are named on this site is set out in the <a href="/privacy/#watch-rules">watch-site privacy rules</a> on the privacy page.</p>
 <h2>Sources</h2>
 <ul>
 <li><a href="{ETENDERS_DATASET_URL}">National Treasury eTenders OCDS data, via the Open Contracting data registry (publication 143)</a>, retrieved {E(etenders_retrieved)}. Attribution: National Treasury, Office of the Chief Procurement Officer. Publication policy: <a href="{ETENDERS_POLICY_URL}">eTenders "Learn more"</a> (the portal also states Creative Commons BY 4.0).</li>
@@ -618,9 +618,9 @@ def render_method(model: Mapping, *, etenders_retrieved: str) -> str:
 </ul>
 <h2>What each row shows</h2>
 <ul>
-<li>A supplier is named only when a source gives its legal form (for example "(Pty) Ltd" or "CC"). The name carries its fact label.</li>
+<li>A supplier is named only when a source gives its legal form (for example "(Pty) Ltd" or "CC"), unless the watch-site privacy rules allow the name to be shown. The name carries its fact label.</li>
 <li>A name with no legal-form suffix in any source shows "{NAME_PENDING}" until a two-person check finds it is not a personal name.</li>
-<li>A personal-looking name, and a company name held for privacy, is masked to a fixed 7 characters: its first character, five asterisks and its last character. A masked row shows only the buyer, award date and usable value, cites the source at register level, and shows no tender reference, identifier, registration detail or indicator.</li>
+<li>By default, a personal-looking name, and a company name held for privacy, is masked to a fixed 7 characters: its first character, five asterisks and its last character. A masked row shows only the buyer, award date and usable value, cites the source at register level, and shows no tender reference, identifier, registration detail or indicator.</li>
 <li>A row where the sources disagree on the name is withheld and counted until it is checked.</li>
 <li>Registration year: <code>Year: YYYY, Confirmed</code> when a registration year is confirmed by two independent details; <code>{E(YEAR_PLACEHOLDER)}</code> when a year is tracked but not confirmed (no digit is shown); <code>{E(YEAR_UNKNOWN)}</code> otherwise; <code>{E(YEAR_MASKED_ROW)}</code> on masked personal-looking rows.</li>
 </ul>
@@ -657,8 +657,8 @@ def render_privacy(*, etenders_retrieved: str = "") -> str:
 <section id="data"><h2>2. What data it shows</h2>
 <ul>
 <li>Tender award records as National Treasury's eTenders portal and the City of Cape Town publish them, each with a link to its source (see <a href="/method/">Sources and method</a>).</li>
-<li>A supplier is named only when a source shows it is a company or another juristic person.</li>
-<li>A personal-looking name is masked: its first character, five asterisks, then its last character. Some company names are masked the same way.</li>
+<li>A supplier is named only when a source shows it is a company or another juristic person. A supplier whose name is a person's name is treated as a private person unless the person is a politician, official or very public figure, was convicted by a court, or is a dead adult; see section 9.</li>
+<li>A personal-looking name is masked by default: its first character, five asterisks, then its last character. Some company names are masked the same way. Naming follows the watch-site privacy rules in section 9.</li>
 <li>The site never shows ID numbers, home addresses, personal phone numbers or personal e-mail addresses.</li>
 </ul></section>
 <section id="purpose"><h2>3. Purpose and basis</h2>
@@ -678,6 +678,21 @@ def render_privacy(*, etenders_retrieved: str = "") -> str:
 <p>You can ask whether we hold information about you, and ask for a copy of it, by e-mail to {m}.</p>
 <p>You can ask for a correction of your information, or object to its processing, by e-mail to {m}.</p>
 <p>You can also complain to the <a href="{INFO_REGULATOR_URL}">Information Regulator (South Africa)</a>.</p></section>
+<section id="watch-rules"><h2>9. Watch-site privacy rules</h2>
+<p>The shared watch-site privacy rules apply on every watch site and are published here word for word.</p>
+<ol>
+<li>Politicians, officials and very public figures are named in their public role, with sources, even when they're accused or caught up in a scandal over public funds. The same rule applies on every site.</li>
+<li>People convicted by a court may be named.</li>
+<li>Private people who are accused, arrested or out on bail get initials or a description, like "a man, 34". Junior police officers count as private people here.</li>
+<li>Children are never named and their school is never given, whether they're a victim, a witness or accused, living or dead. We only link the article.</li>
+<li>Dead adults may be named the way the source names them.</li>
+<li>Places stay at town or police-station level, with no suburb, village, street, farm name or mall.</li>
+<li>Private people are never doxxed. That means no home address, phone, email, ID number, account details or family members.</li>
+<li>Source links are always kept and never dropped. If a link's address or headline breaks these rules, only our link text changes, to the outlet and date.</li>
+<li>Claims stay marked Alleged until they're proven or a court rules, and every fact has a source.</li>
+<li>Anything naming a private person gets a privacy review before it's published. Corrections and removal requests go to privacy@grokforum.site.</li>
+</ol>
+<p>On this site, Alleged covers items labelled Reported or Unconfirmed.</p></section>
 """.strip()
     return page("Privacy and contact", body, etenders_retrieved=etenders_retrieved)
 

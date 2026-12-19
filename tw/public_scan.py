@@ -48,6 +48,8 @@ BARE_REPORTED_RE = re.compile(r"\bReported\b(?!, Unconfirmed)")
 # Phrases that are allowed although they contain a loaded word: they deny it.
 ALLOWED_PHRASES = (
     "not a finding that anyone did anything wrong",
+    # CHG-TW-031: the privacy notice maps the rules' label "Alleged" to the site's labels.
+    "On this site, Alleged covers items labelled Reported or Unconfirmed.",
 )
 
 TEXT_SUFFIXES = {".html", ".txt", ".csv", ".json", ".md", ""}

@@ -64,6 +64,19 @@ def _text(p: Path) -> str:
     return p.read_text(encoding="utf-8", errors="replace")
 
 
+SHA256_RE = re.compile(r"(?<![0-9A-Za-z])[0-9a-f]{64}(?![0-9A-Za-z])")
+
+
+def _phone_outside_sha256(t: str) -> bool:
+    """CHG-TW-033: a phone-shaped digit run that lies wholly inside a 64-character lowercase hex
+    SHA-256 digest is a hash coincidence, not a phone number. Any match outside such a digest counts."""
+    spans = [m.span() for m in SHA256_RE.finditer(t)]
+    for m in SA_PHONE_RE.finditer(t):
+        if not any(a <= m.start() and m.end() <= b for a, b in spans):
+            return True
+    return False
+
+
 def scan_pii(files: Iterable[Path], root: Path) -> list[str]:
     out: list[str] = []
     for p in files:
@@ -72,7 +85,7 @@ def scan_pii(files: Iterable[Path], root: Path) -> list[str]:
         for m in EMAIL_RE.finditer(t):
             if m.group(0).lower() != ROLE_EMAIL:
                 out.append(f"{rel}: email other than the role address")
-        if SA_PHONE_RE.search(t):
+        if _phone_outside_sha256(t):
             out.append(f"{rel}: SA phone number shape")
         if SA_ID_RE.search(t):
             out.append(f"{rel}: 13-digit number (SA ID shape)")

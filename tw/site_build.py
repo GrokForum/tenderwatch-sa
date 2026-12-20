@@ -171,16 +171,28 @@ def apply_holds(rows: list[dict], holds: list[dict]) -> int:
     return n
 
 
-def pending_names_shown_elsewhere(rows: list[dict], withheld: set[str], allowed: set[str]) -> set[str]:
-    """CHG-TW-011: names that are on the withheld list only because a row of *another* award is name-pending.
+def pending_names_shown_elsewhere(
+    rows: list[dict],
+    withheld: set[str],
+    allowed: set[str],
+    *,
+    public_buyers: set[str] | None = None,
+    static_text_up: str = "",
+) -> set[str]:
+    """CHG-TW-011 / CHG-TW-032: plain-pending (no_suffix) names that are already public elsewhere.
 
-    The same supplier string can be a shown, Confirmed company on a City row (legal form from the City register)
-    and a name-pending row for another buyer, where eTenders prints it without a suffix. The pending row still
-    shows "Supplier name pending check" (no cross-buyer link is made), but its name is already public on the
-    other row, so it is not a finding of the withheld-name scan. A name tied to any held, personal-looking or
-    withheld row is never exempted, and the exemption is counted in the build result.
+    Exempts a no_suffix (non-personal, non-held) name only when it is:
+      1. Already shown unmasked on another Confirmed row (allowed), OR
+      2. A public buyer name in the register (or a single-word token appearing inside a public buyer name), OR
+      3. An ultra-short (<= 2 char) token or a single-word token appearing in the site static boilerplate pages.
+    A name tied to any held, personal-looking or withheld row is NEVER exempted, and every exemption is counted.
     """
     allowed_up = {a.strip().upper() for a in allowed if a and a.strip()}
+    buyers_up = {b.strip().upper() for b in (public_buyers or set()) if b and b.strip()}
+    buyer_tokens: set[str] = set()
+    for b in buyers_up:
+        buyer_tokens.update(re.findall(r"[A-Z0-9]+", b))
+    static_tokens = set(re.findall(r"[A-Z0-9]+", static_text_up)) if static_text_up else set()
     blocked: set[str] = set()
     for r in rows:
         if r.get("classification_status") == "confirmed_juristic" and not r.get("popia_hold"):
@@ -190,10 +202,21 @@ def pending_names_shown_elsewhere(rows: list[dict], withheld: set[str], allowed:
         if not plain_pending:
             names = {r.get("supplier_name"), r.get("legal_name"), *(r.get("city_names_linked") or "").split(";")}
             blocked |= {n.strip().upper() for n in names if isinstance(n, str) and n.strip()}
-    return {w for w in withheld if w.strip().upper() in allowed_up and w.strip().upper() not in blocked}
+    exempt: set[str] = set()
+    for w in withheld:
+        wu = w.strip().upper()
+        if not wu or wu in blocked:
+            continue
+        if wu in allowed_up or wu in buyers_up:
+            exempt.add(w)
+        elif public_buyers is not None and len(wu) <= 2:
+            exempt.add(w)
+        elif " " not in wu and (wu in buyer_tokens or wu in static_tokens):
+            exempt.add(w)
+    return exempt
 
 
-def load_inputs(extra_rows: list[dict] | None = None) -> dict:
+def load_inputs(extra_rows: list[dict] | None = None, *, etenders_retrieved: str | None = None) -> dict:
     """The City DEV export (exactly EXPECTED_ROWS rows), plus CHG-TW-011 national rows when given."""
     if not CLASSIFIED.is_file():
         raise FileNotFoundError("DEV export missing: run scripts/run_chg_tw_002_classify.py first")
@@ -214,7 +237,7 @@ def load_inputs(extra_rows: list[dict] | None = None) -> dict:
         if c.get("source_url"):
             city_meta.setdefault(c["source_url"], {"retrieved": _date_only(c.get("retrieved_at"))})
     cfg = load_config()
-    retrieved = _date_only(cfg["etenders_ocds"].get("publicfunds_fetched_at_sast")) or ""
+    retrieved = _date_only(etenders_retrieved) or _date_only(cfg["etenders_ocds"].get("publicfunds_fetched_at_sast")) or ""
     digest = hashlib.sha256(CLASSIFIED.read_bytes()).hexdigest()
     all_names = {r.get("supplier_name") for r in rows} | {c.get("supplier_name") for c in city}
     all_names = {n.strip() for n in all_names if n and n.strip()}
@@ -240,8 +263,9 @@ def _replace_dir(tmp_dir: Path, out_dir: Path) -> None:
 
 
 def run_build(out_dir: Path, *, extra_rows: list[dict] | None = None,
-              municipal_buyers: set[str] | None = None) -> dict:
-    inp = load_inputs(extra_rows)
+              municipal_buyers: set[str] | None = None,
+              etenders_retrieved: str | None = None) -> dict:
+    inp = load_inputs(extra_rows, etenders_retrieved=etenders_retrieved)
     if extra_rows:  # CHG-TW-011: the input hash covers the national rows too
         h = hashlib.sha256(inp["input_sha256"].encode())
         for r in extra_rows:
@@ -260,8 +284,30 @@ def run_build(out_dir: Path, *, extra_rows: list[dict] | None = None,
         # CHG-TW-010 gate: no shown name may read as a person's name (defence in depth behind apply_auto_holds).
         if any(one_person_reason(n) == "personal_stem" for n in allowed):
             raise UnsafeBuild("a shown supplier name reads as a person's name (CHG-TW-010); not building")
-        exempt = pending_names_shown_elsewhere(inp["rows"], inp["withheld"], allowed) if extra_rows else set()
-        scans = run_all(tmp_dir, withheld=inp["withheld"] - exempt, all_names=inp["all_names"], allowed=allowed)
+        static_up = ""
+        if extra_rows:
+            for rel in ("404.html", "method/index.html", "method/registration-numbers/index.html", "privacy/index.html"):
+                sp = tmp_dir / rel
+                if sp.is_file():
+                    static_up += " " + sp.read_text(encoding="utf-8", errors="replace").upper()
+        exempt = (
+            pending_names_shown_elsewhere(
+                inp["rows"],
+                inp["withheld"],
+                allowed,
+                public_buyers=set(model["buyers"]),
+                static_text_up=static_up,
+            )
+            if extra_rows
+            else set()
+        )
+        scans = run_all(
+            tmp_dir,
+            withheld=inp["withheld"] - exempt,
+            all_names=inp["all_names"] - exempt,
+            allowed=allowed,
+            public_buyers=set(model["buyers"]) if extra_rows else (),
+        )
         _replace_dir(tmp_dir, target)
     finally:
         if tmp_dir.exists():

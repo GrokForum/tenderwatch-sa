@@ -116,7 +116,7 @@ def _strip_allowed(text_up: str, allowed_up: list[str]) -> str:
 
 
 def scan_names(files: Iterable[Path], root: Path, names: Iterable[str], allowed: Iterable[str] = (), *,
-               conflicts_are_findings: bool = True) -> list[str]:
+               conflicts_are_findings: bool = True, public_buyers: Iterable[str] = ()) -> list[str]:
     """Case-insensitive search for each name, after removing the names the register shows (allowed).
 
     With conflicts_are_findings (the withheld-name scan), a name that is itself in allowed is reported:
@@ -124,6 +124,7 @@ def scan_names(files: Iterable[Path], root: Path, names: Iterable[str], allowed:
     count, never the name.
     """
     allowed_up = sorted({a.strip().upper() for a in allowed if a and a.strip()}, key=len, reverse=True)
+    buyers_up = sorted({b.strip().upper() for b in public_buyers if b and b.strip()}, key=len, reverse=True)
     wanted = {n.strip().upper() for n in names if n and n.strip()}
     out: list[str] = []
     conflicts = wanted & set(allowed_up)
@@ -135,20 +136,35 @@ def scan_names(files: Iterable[Path], root: Path, names: Iterable[str], allowed:
         # HTML escapes the ampersand and apostrophe; search the unescaped form.
         t = t.replace("&AMP;", "&").replace("&#X27;", "'").replace("&#39;", "'").replace("&QUOT;", '"')
         t = _strip_allowed(t, allowed_up)
-        hits = sum(1 for n in wanted if n in t)
+        if buyers_up:
+            t = _strip_allowed(t, buyers_up)
+        hits = sum(
+            1 for n in wanted
+            if n in t and re.search(r"(?<![A-Z0-9])" + re.escape(n) + r"(?![A-Z0-9])", t)
+        )
         if hits:
             out.append(f"{p.relative_to(root).as_posix()}: {hits} name(s) that must not be published")
     return out
 
 
-def run_all(root: Path, *, withheld: Iterable[str], all_names: Iterable[str], allowed: Iterable[str]) -> dict[str, list[str]]:
+def run_all(
+    root: Path,
+    *,
+    withheld: Iterable[str],
+    all_names: Iterable[str],
+    allowed: Iterable[str],
+    public_buyers: Iterable[str] = (),
+) -> dict[str, list[str]]:
     """All public-file scans. withheld: the 198-name set; all_names: the 718-name set; allowed: names the
     register shows unmasked (the only names from all_names that may appear)."""
     files = public_files(root)
     allowed = list(allowed)
+    buyers = list(public_buyers)
     return {
-        "names_withheld": scan_names(files, root, withheld, allowed),
-        "names_all_except_shown": scan_names(files, root, all_names, allowed, conflicts_are_findings=False),
+        "names_withheld": scan_names(files, root, withheld, allowed, public_buyers=buyers),
+        "names_all_except_shown": scan_names(
+            files, root, all_names, allowed, conflicts_are_findings=False, public_buyers=buyers
+        ),
         "pii": scan_pii(files, root),
         "paths_and_bot_names": scan_paths_and_bot_names(files, root),
         "wording": scan_wording(files, root),

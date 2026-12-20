@@ -31,6 +31,7 @@ from pathlib import Path
 from typing import Iterable, Mapping, Sequence
 
 from tw.supplier_type import _SUFFIX_TABLE, normalise_tokens, strip_outer_brackets
+from tw import geo
 
 SITE_NAME = "TenderWatch SA"
 SITE_URL = "https://tenderwatch.grokforum.site"
@@ -114,6 +115,10 @@ MANAGED_FILES = (
     "register.csv",
     "manifest.json",
     "health-line.js",
+    # CHG-TW-033 (Wave 2 shared groundwork)
+    "sitemap.xml",
+    "llms.txt",
+    "buyers_geo.json",
 )
 
 
@@ -738,6 +743,71 @@ def render_404(*, etenders_retrieved: str = "") -> str:
 
 ROBOTS = "User-agent: *\nDisallow: /\n"
 
+SITE_BASE_URL = "https://tenderwatch.grokforum.site"
+SITE_ID = "tenderwatch"
+CADENCE_DAYS = 7  # weekly health-line cadence (CHG-TW-024)
+METHODOLOGY_URL = SITE_BASE_URL + "/method/"
+
+# CHG-TW-033: public HTML pages listed in sitemap.xml, in site order. 404.html, changes/ and raw data
+# files (register.csv, manifest.json, buyers_geo.json) are never listed.
+SITEMAP_PAGES = (
+    "index.html",
+    "method/index.html",
+    "method/registration-numbers/index.html",
+    "privacy/index.html",
+)
+
+LLMS_STATUS = "Status: DRAFT (not indexed; robots.txt Disallow: /; noindex, nofollow)"
+LLMS_LICENCE = "Software: AGPL-3.0. Data and text: CC BY-SA 4.0."
+
+
+def page_url(rel: str) -> str:
+    """Canonical URL of a built HTML file (index.html -> /, method/index.html -> /method/)."""
+    return SITE_BASE_URL + "/" + ("" if rel == "index.html" else rel.removesuffix("index.html"))
+
+
+def render_sitemap(files: Mapping[str, str], lastmod: str) -> str:
+    """CHG-TW-033: sitemap.xml (Sitemap 0.9) for the built public HTML pages. Deterministic."""
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", lastmod or ""):
+        raise UnsafeBuild("sitemap lastmod needs a YYYY-MM-DD retrieval date")
+    lines = ['<?xml version="1.0" encoding="UTF-8"?>',
+             '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
+    for rel in SITEMAP_PAGES:
+        if rel not in files or rel == "404.html":
+            continue
+        lines += ["  <url>", f"    <loc>{html.escape(page_url(rel))}</loc>",
+                  f"    <lastmod>{lastmod}</lastmod>", "  </url>"]
+    lines.append("</urlset>")
+    return "\n".join(lines) + "\n"
+
+
+def render_llms_txt() -> str:
+    """CHG-TW-033: llms.txt at the site root. Static text; never claims the draft is indexed."""
+    b = SITE_BASE_URL
+    return (
+        f"# {SITE_NAME}\n\n"
+        "> A neutral, sourced public register of South African government tender awards and how "
+        "established each winning supplier is, starting with the City of Cape Town.\n\n"
+        f"- {LLMS_STATUS}\n"
+        f"- Licence: {LLMS_LICENCE} Closed or proprietary use requires a written agreement "
+        "(see COMMERCIAL.md). Official and third-party source material remains under its own terms.\n"
+        "- Static HTML. Drafts are labelled. Indicators are patterns in the public record, not findings "
+        "about anyone (E&OE).\n"
+        f"- Contact: {ROLE_EMAIL}\n\n"
+        "## Pages\n\n"
+        f"- [Register]({b}/): the award register.\n"
+        f"- [Sources and method]({b}/method/): sources, matching rules, indicators and fact labels.\n"
+        f"- [Registration numbers]({b}/method/registration-numbers/): how the registration year is read.\n"
+        f"- [Privacy notice]({b}/privacy/): privacy notice, including the watch-site privacy rules.\n"
+        f"- [Sitemap]({b}/sitemap.xml): the public pages of this draft.\n\n"
+        "## Data\n\n"
+        f"- [Award register (CSV)]({b}/register.csv): the same rows and cells as the register table.\n"
+        f"- [Site manifest (JSON)]({b}/manifest.json): freshness, row counts and file hashes.\n"
+        f"- [Buyer geography (JSON)]({b}/buyers_geo.json): buyers joined to the shared geography key.\n"
+        "- [Watch dataset catalogue](https://watch.grokforum.site/data/index.json): all Watch sites.\n"
+    )
+
+
 CSV_FIELDS = ["award_date", "buyer", "tender_reference", "ocds_id", "supplier", "supplier_label", "legal_form",
               "legal_form_label", "year_cell", "usable_value_zar", "value_note", "indicator", "right_of_reply",
               "sources"]
@@ -780,6 +850,11 @@ def build_site(rows: Sequence[Mapping], out_dir: Path, *, lookups: Mapping[str, 
     }
     js = (Path(__file__).resolve().parent / "health-line.js").read_text(encoding="utf-8")
     files["health-line.js"] = js
+    # CHG-TW-033: shared groundwork files, all derived from the built model (deterministic).
+    joined = geo.join_buyers(model["buyers"])
+    files[geo.BUYERS_GEO_FILE] = geo.render_buyers_geo(joined)
+    files["sitemap.xml"] = render_sitemap(files, (etenders_retrieved or "").strip())
+    files["llms.txt"] = render_llms_txt()
     hashes = {k: sha256_bytes(v.encode("utf-8")) for k, v in files.items()}
     content = sha256_bytes(json.dumps(hashes, sort_keys=True).encode("utf-8"))
     manifest = {
@@ -797,6 +872,21 @@ def build_site(rows: Sequence[Mapping], out_dir: Path, *, lookups: Mapping[str, 
         "year_counts": model["year_counts"],
         "files": hashes,
         "content_sha256": content,
+        # CHG-TW-033: dataset-catalogue keys (RFC-WD-006 minimum), alongside the existing fields.
+        "site_id": SITE_ID,
+        "data_as_of": (etenders_retrieved or "").strip(),
+        "cadence_days": CADENCE_DAYS,
+        "indexable": False,
+        "methodology_url": METHODOLOGY_URL,
+        "manifest_url": SITE_BASE_URL + "/manifest.json",
+        "licence_code": "AGPL-3.0",
+        "licence_data": "CC BY-SA 4.0",
+        "geo_ref": {
+            "tag": geo.PINNED_TAG,
+            "commit_sha": geo.PINNED_COMMIT,
+            "mdb_vintage": geo.PINNED_VINTAGE,
+        },
+        "geo_join": joined["summary"],
     }
     files["manifest.json"] = json.dumps(manifest, indent=2, sort_keys=True) + "\n"
     out_dir.mkdir(parents=True, exist_ok=True)

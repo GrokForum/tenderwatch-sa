@@ -1,0 +1,19 @@
+{
+  "_comment": "CHG-TW-033: reviewed buyer-name variants for the geography join. Keys are buyer names exactly as published by the source; values are mdb_code values in the pinned reference table (data/geo/sa_geo_municipalities.json, vintage 2021). Only spelling, word-order and province-suffix variants are listed. A buyer that looks municipal but is not matched by name and is not listed here stays mdb_code null with geo_reason unmatched_municipal, for review. Public bodies only; no supplier names.",
+  "mdb_vintage": "2021",
+  "aliases": {
+    "Bergrivier - WC Local Municipality": "WC013",
+    "Cape Winelands District Municipality": "DC2",
+    "Chief Albert Luthuli Municipality": "MP301",
+    "City of Cape Town": "CPT",
+    "Francis Baard District Municipality": "DC9",
+    "Garden Route District Local Municipality": "DC4",
+    "Ingquza Hill Local Municipality": "EC153",
+    "Koukamma Municipality": "EC109",
+    "Mbombela Local Municipality": "MP326",
+    "Rand West Local Municipality": "GT485",
+    "Solplaatje Local Municipality": "NC091",
+    "Theewaterkloof Municipality": "WC031",
+    "Ugu Disctrict Munucipality": "DC21"
+  }
+}

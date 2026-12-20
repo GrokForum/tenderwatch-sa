@@ -1,0 +1,26 @@
+{
+  "_comment": "Shared geography key pin (Wave 2 shared groundwork, CHG-TW-033). The vendored file is a byte copy of the reference table served from the pinned watch-directory tag. The build and tests read only the vendored copy, check its SHA-256 against this lock, and fail closed on a mismatch or a missing file. Nothing is fetched at build time.",
+  "source_repo": "GrokForum/watch-directory",
+  "source_base_url": "https://watch.grokforum.site/data/v1/geo/",
+  "tag": "geo-v1.0.0",
+  "commit_sha": "5174759ec5e18638d671f523521a4ebffddc5503",
+  "mdb_vintage": "2021",
+  "province_codes": [
+    "EC",
+    "FS",
+    "GP",
+    "KZN",
+    "LP",
+    "MP",
+    "NC",
+    "NW",
+    "WC"
+  ],
+  "files": {
+    "sa_geo_municipalities.json": {
+      "url": "https://watch.grokforum.site/data/v1/geo/sa_geo_municipalities.json",
+      "vendored_path": "data/geo/sa_geo_municipalities.json",
+      "sha256": "894b02c625438898dac9c7cf544f0425cd8fd76c7ae383a7c9ad88269cd12a7b"
+    }
+  }
+}

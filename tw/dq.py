@@ -61,7 +61,7 @@ MANIFEST_KEYS = {"site", "status", "responsible_party", "contact", "rules", "inp
                  "rows_total", "group_counts", "year_counts", "files", "content_sha256",
                  # CHG-TW-033: dataset-catalogue keys and geography pin (Wave 2 shared groundwork)
                  "site_id", "data_as_of", "cadence_days", "indexable", "methodology_url", "manifest_url",
-                 "licence_code", "licence_data", "geo_ref", "geo_join"}
+                 "licence_code", "licence_data", "geo_ref", "geo_join", "province_coverage"}
 GROUPS = ("unmasked", "held", "personal", "pending", "withheld")
 MASK_RE = re.compile(r"^(?:[A-Z0-9]\*{5}[a-z0-9]|\*{7})$")
 NOINDEX = '<meta name="robots" content="noindex, nofollow">'

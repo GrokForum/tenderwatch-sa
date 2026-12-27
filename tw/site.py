@@ -542,7 +542,39 @@ def _coverage(model: Mapping, etenders_retrieved: str) -> str:
             "other buyers come from eTenders alone, and no second source has been checked for them yet.")
 
 
-def render_index(model: Mapping, *, etenders_retrieved: str) -> str:
+def _province_coverage_html(model: Mapping, province_coverage: Sequence[Mapping] | None) -> str:
+    """CHG-TW-034: counts-only national province breakdown (omitted on the City-only build)."""
+    if not _national(model) or not province_coverage:
+        return ""
+    total_rows = sum(int(e["rows"]) for e in province_coverage)
+    total_buyers = sum(int(e["buyers"]) for e in province_coverage)
+    total_muni = sum(int(e["municipal_buyers"]) for e in province_coverage)
+    rows_tr = []
+    for e in province_coverage:
+        label = E(e["province_name"])
+        if e.get("province_code"):
+            label += f' ({E(e["province_code"])})'
+        rows_tr.append(
+            f'<tr><td>{label}</td><td class="num">{int(e["buyers"])}</td>'
+            f'<td class="num">{int(e["municipal_buyers"])}</td>'
+            f'<td class="num">{int(e["rows"])}</td></tr>'
+        )
+    return (
+        '<h2>National coverage by province</h2>\n'
+        '<p class="note">Counts by canonical province code from the shared geography join '
+        '(<a href="/buyers_geo.json">buyers_geo.json</a>). National departments, state entities and '
+        'unmatched buyers appear under National / unassigned.</p>\n'
+        '<div class="wrap"><table><thead><tr><th scope="col">Province</th>'
+        '<th scope="col">Buyers</th><th scope="col">Municipal buyers</th>'
+        '<th scope="col">Award rows</th></tr></thead><tbody>'
+        + "".join(rows_tr)
+        + f'<tr><th scope="row">Total</th><th class="num">{total_buyers}</th>'
+        + f'<th class="num">{total_muni}</th><th class="num">{total_rows}</th></tr>'
+        + '</tbody></table></div>\n'
+    )
+
+
+def render_index(model: Mapping, *, etenders_retrieved: str, province_coverage: Sequence[Mapping] | None = None) -> str:
     gc = model["group_counts"]
     yc = model["year_counts"]
     total = model["total"]
@@ -595,7 +627,7 @@ def render_index(model: Mapping, *, etenders_retrieved: str) -> str:
 <h2>Registration year cells</h2>
 <p class="note">Only Confirmed registration years are published. A year that is Reported, Unconfirmed is tracked but not shown (<code>{E(YEAR_PLACEHOLDER)}</code>). Masked personal-looking rows never show a year.</p>
 <div class="wrap"><table><thead><tr><th scope="col">Year cell</th><th scope="col">Rows</th></tr></thead><tbody>{year_rows}</tbody></table></div>
-<h2>Awards ({shown_n} rows shown)</h2>
+{_province_coverage_html(model, province_coverage)}<h2>Awards ({shown_n} rows shown)</h2>
 <p class="note">Newest first. Values are as published in the source; a value the source marks as 0 or that is implausible is not used. A highlighted row is a supplier with 3 or more awards from one buyer in one financial year (indicator I1). Download: <a href="/register.csv">register.csv</a> (the same rows and cells as this table).</p>
 <div class="wrap"><table>
 <thead><tr><th scope="col">Award date</th><th scope="col">Buyer</th><th scope="col">Tender reference</th><th scope="col">Supplier</th><th scope="col">Legal form</th><th scope="col">Registration year</th><th scope="col">Usable value</th><th scope="col">Sources</th><th scope="col">Notes</th></tr></thead>
@@ -839,8 +871,11 @@ def build_site(rows: Sequence[Mapping], out_dir: Path, *, lookups: Mapping[str, 
     """Write the managed site files into out_dir and return the manifest. Deterministic."""
     model = build_rows(rows, lookups=lookups, city_meta=city_meta, etenders_retrieved=etenders_retrieved,
                        municipal_buyers=municipal_buyers)
+    # CHG-TW-033 / CHG-TW-034: shared geography join and counts-only province coverage (deterministic).
+    joined = geo.join_buyers(model["buyers"])
+    province_coverage = geo.province_row_coverage(rows, joined)
     files = {
-        "index.html": render_index(model, etenders_retrieved=etenders_retrieved),
+        "index.html": render_index(model, etenders_retrieved=etenders_retrieved, province_coverage=province_coverage),
         "method/index.html": render_method(model, etenders_retrieved=etenders_retrieved),
         "method/registration-numbers/index.html": render_registration_numbers(etenders_retrieved=etenders_retrieved),
         "privacy/index.html": render_privacy(etenders_retrieved=etenders_retrieved),
@@ -850,8 +885,6 @@ def build_site(rows: Sequence[Mapping], out_dir: Path, *, lookups: Mapping[str, 
     }
     js = (Path(__file__).resolve().parent / "health-line.js").read_text(encoding="utf-8")
     files["health-line.js"] = js
-    # CHG-TW-033: shared groundwork files, all derived from the built model (deterministic).
-    joined = geo.join_buyers(model["buyers"])
     files[geo.BUYERS_GEO_FILE] = geo.render_buyers_geo(joined)
     files["sitemap.xml"] = render_sitemap(files, (etenders_retrieved or "").strip())
     files["llms.txt"] = render_llms_txt()
@@ -887,6 +920,7 @@ def build_site(rows: Sequence[Mapping], out_dir: Path, *, lookups: Mapping[str, 
             "mdb_vintage": geo.PINNED_VINTAGE,
         },
         "geo_join": joined["summary"],
+        "province_coverage": province_coverage,
     }
     files["manifest.json"] = json.dumps(manifest, indent=2, sort_keys=True) + "\n"
     out_dir.mkdir(parents=True, exist_ok=True)

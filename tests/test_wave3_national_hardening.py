@@ -282,6 +282,53 @@ def test_chunked_fetch_advances_state_per_chunk_and_resumes_after_cap(tmp_path: 
     assert od.read_state(raw_root) == {"last_complete_to": "2026-10-12"}
 
 
+def test_resumed_chunked_run_never_moves_last_complete_to_backwards(tmp_path: Path):
+    # Reviewer A must-fix: overlap_days=7 (as in config/fetch.json) and chunk_days=5 (<= overlap_days).
+    # Stored last_complete_to 2026-10-30; a resumed run starts at 2026-10-30 - 7 = 2026-10-23, so its chunks are
+    # (10-23..10-27), (10-28..11-01), (11-02..11-06), (11-07..11-10). Chunk 1 ends 2026-10-27, before the stored date.
+    by_win = {
+        ("2026-10-23", "2026-10-27"): [_rel(1, "2026-10-24")],
+        ("2026-10-28", "2026-11-01"): [_rel(10 + i, "2026-10-29") for i in range(150)],
+        ("2026-11-02", "2026-11-06"): [_rel(200, "2026-11-03")],
+        ("2026-11-07", "2026-11-10"): [_rel(300, "2026-11-08")],
+    }
+    raw_root = tmp_path / "raw"
+    raw_root.mkdir(parents=True)
+    (raw_root / od.STATE_NAME).write_text(json.dumps({"last_complete_to": "2026-10-30"}), encoding="utf-8")
+    cfg = dict(CFG, overlap_days=7, window_start="2026-10-01", max_requests=2)
+
+    # Resumed run, capped so that only chunk 1 completes.
+    api = _ChunkedApi(by_win)
+    s1 = od.run_fetch(
+        cfg=cfg, today=date(2026, 11, 10), raw_root=raw_root, rows_path=tmp_path / "rows.jsonl",
+        summary_path=tmp_path / "summary.json", http_get=api, sleep=lambda _: None, now=NOW, chunk_days=5,
+    )
+    assert api.seen_windows[0] == ("2026-10-23", "2026-10-27")
+    assert s1["outcome"] == "amber"
+    assert s1["chunks_planned"] == 4 and s1["chunks_completed"] == 1
+    assert od.read_state(raw_root) == {"last_complete_to": "2026-10-30"}
+
+    # A second capped resumed run must not walk the cursor back either.
+    api2 = _ChunkedApi(by_win)
+    od.run_fetch(
+        cfg=cfg, today=date(2026, 11, 10), raw_root=raw_root, rows_path=tmp_path / "rows.jsonl",
+        summary_path=tmp_path / "summary.json", http_get=api2, sleep=lambda _: None, now=NOW, chunk_days=5,
+    )
+    assert api2.seen_windows[0] == ("2026-10-23", "2026-10-27")
+    assert od.read_state(raw_root) == {"last_complete_to": "2026-10-30"}
+
+    # With a full budget the resumed run still moves forward past the stored date.
+    by_win_full = dict(by_win)
+    by_win_full[("2026-10-28", "2026-11-01")] = [_rel(2, "2026-10-29")]
+    s3 = od.run_fetch(
+        cfg=dict(cfg, max_requests=50), today=date(2026, 11, 10), raw_root=raw_root, rows_path=tmp_path / "rows.jsonl",
+        summary_path=tmp_path / "summary.json", http_get=_ChunkedApi(by_win_full), sleep=lambda _: None, now=NOW,
+        chunk_days=5,
+    )
+    assert s3["outcome"] == "ok" and s3["complete"] is True
+    assert od.read_state(raw_root) == {"last_complete_to": "2026-11-10"}
+
+
 def test_chunked_fetch_robots_refusal_fails_closed_without_advancing_state(tmp_path: Path):
     api = _ChunkedApi({}, robots=(200, b"User-agent: *\nDisallow: /\n"))
     raw_root = tmp_path / "raw"

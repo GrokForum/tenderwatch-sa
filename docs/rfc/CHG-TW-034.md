@@ -30,6 +30,7 @@ Harden the DEV national eTenders pipeline and complete municipal geography and p
 4. **Chunked resumable look-back (`tw/ocds_delta.py`).**
    - Adds `plan_windows(date_from, date_to, *, chunk_days=None)` to partition a date window into consecutive inclusive chunks.
    - `run_fetch(..., chunk_days=...)` fetches chunks chronologically within the global `max_requests` and `max_runtime_seconds` budgets, advances `state.json` (`last_complete_to`) after each completed atomic swap, and stops immediately on `amber` or `fail` so later runs resume from the last completed chunk minus `overlap_days` instead of restarting from day one. Default `chunk_days=None` preserves existing single-window behaviour.
+   - `last_complete_to` never moves backwards: a completed window advances it only when there is no stored date or the window's end date is strictly later than the stored `last_complete_to`. A resumed run starts at `last_complete_to` minus `overlap_days`, so when `chunk_days <= overlap_days` an early chunk can end before the stored date; that chunk leaves the stored date unchanged (Reviewer A must-fix, with a regression test using `overlap_days=7`, `chunk_days=5`).
 
 ## 3. What stays untouched
 

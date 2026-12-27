@@ -551,7 +551,12 @@ def _stage_window(
     manifest["kept_previous_pages"] = kept_previous
     manifest["swapped_in"] = swapped
     if swapped and manifest["complete"]:  # the state advances only when this run's pages were swapped in and it is complete
-        _write_json(raw_root / STATE_NAME, {"last_complete_to": date_to.isoformat()})
+        # CHG-TW-034 (Reviewer A must-fix): never move last_complete_to backwards. A resumed chunked run starts at
+        # last_complete_to minus overlap_days, so when chunk_days <= overlap_days an early chunk can end before the
+        # stored date. Advance only when there is no stored date or this window ends strictly later.
+        stored = read_state(raw_root).get("last_complete_to")
+        if not stored or date_to > date.fromisoformat(stored):
+            _write_json(raw_root / STATE_NAME, {"last_complete_to": date_to.isoformat()})
     return manifest
 
 

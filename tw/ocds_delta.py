@@ -145,6 +145,24 @@ def window_for(cfg: dict, today: date, state: dict | None = None) -> tuple[date,
     return start, today
 
 
+def plan_windows(date_from: date, date_to: date, *, chunk_days: int | None = None) -> list[tuple[date, date]]:
+    """CHG-TW-034: split [date_from, date_to] into consecutive inclusive chunks for resumable look-back."""
+    if date_from > date_to:
+        raise ValueError("date_from must not be after date_to")
+    if chunk_days is None:
+        return [(date_from, date_to)]
+    if chunk_days <= 0:
+        raise ValueError("chunk_days must be a positive integer")
+    out: list[tuple[date, date]] = []
+    cur = date_from
+    step = timedelta(days=chunk_days - 1)
+    while cur <= date_to:
+        end = min(cur + step, date_to)
+        out.append((cur, end))
+        cur = end + timedelta(days=1)
+    return out
+
+
 def fetch_delta(cfg: dict, date_from: date, date_to: date, raw_dir: Path, *,
                 http_get: HttpGet | None = None, sleep: Callable[[float], None] = time.sleep,
                 now: Callable[[], datetime] | None = None) -> dict:
@@ -506,15 +524,16 @@ def read_state(raw_root: Path) -> dict:
     return json.loads(p.read_text(encoding="utf-8")) if p.is_file() else {}
 
 
-def run_fetch(*, cfg: dict | None = None, today: date | None = None, raw_root: Path = RAW_DIR,
-              rows_path: Path = DELTA_ROWS, summary_path: Path = DELTA_SUMMARY,
-              http_get: HttpGet | None = None, sleep: Callable[[float], None] = time.sleep,
-              pinned_path: Path | None = None, now: Callable[[], datetime] | None = None) -> dict:
-    """Fetch the new window, stage and classify all staged windows. An incomplete window is reported, not hidden."""
-    cfg = cfg or load_config()
-    now = now or (lambda: datetime.now(SAST))
-    today = today or now().date()
-    date_from, date_to = window_for(cfg, today, read_state(raw_root))
+def _stage_window(
+    cfg: dict,
+    date_from: date,
+    date_to: date,
+    raw_root: Path,
+    *,
+    http_get: HttpGet | None,
+    sleep: Callable[[float], None],
+    now: Callable[[], datetime],
+) -> dict:
     raw_dir = raw_root / f"{date_from.isoformat()}_{date_to.isoformat()}"
     # A re-run never deletes good pages before it has something better: it writes to a temporary directory and
     # replaces the window only if the new run read at least as many releases as the pages already staged there.
@@ -532,7 +551,92 @@ def run_fetch(*, cfg: dict | None = None, today: date | None = None, raw_root: P
     manifest["kept_previous_pages"] = kept_previous
     manifest["swapped_in"] = swapped
     if swapped and manifest["complete"]:  # the state advances only when this run's pages were swapped in and it is complete
-        _write_json(raw_root / STATE_NAME, {"last_complete_to": date_to.isoformat()})
+        # CHG-TW-034 (Reviewer A must-fix): never move last_complete_to backwards. A resumed chunked run starts at
+        # last_complete_to minus overlap_days, so when chunk_days <= overlap_days an early chunk can end before the
+        # stored date. Advance only when there is no stored date or this window ends strictly later.
+        stored = read_state(raw_root).get("last_complete_to")
+        if not stored or date_to > date.fromisoformat(stored):
+            _write_json(raw_root / STATE_NAME, {"last_complete_to": date_to.isoformat()})
+    return manifest
+
+
+def run_fetch(*, cfg: dict | None = None, today: date | None = None, raw_root: Path = RAW_DIR,
+              rows_path: Path = DELTA_ROWS, summary_path: Path = DELTA_SUMMARY,
+              http_get: HttpGet | None = None, sleep: Callable[[float], None] = time.sleep,
+              pinned_path: Path | None = None, now: Callable[[], datetime] | None = None,
+              chunk_days: int | None = None) -> dict:
+    """Fetch the new window (or consecutive chunks when chunk_days is set), stage and classify all staged windows.
+
+    An incomplete window is reported, not hidden. When chunk_days is given, each completed chunk advances
+    state.json immediately so a later run resumes from the last completed chunk minus overlap_days.
+    """
+    cfg = cfg or load_config()
+    now = now or (lambda: datetime.now(SAST))
+    today = today or now().date()
+    date_from, date_to = window_for(cfg, today, read_state(raw_root))
+    windows = plan_windows(date_from, date_to, chunk_days=chunk_days)
+
+    if len(windows) == 1:
+        manifest = _stage_window(cfg, windows[0][0], windows[0][1], raw_root, http_get=http_get, sleep=sleep, now=now)
+        chunks_meta: dict | None = None
+    else:
+        started_at = now()
+        req_remaining = int(cfg["max_requests"])
+        runtime_budget = int(cfg["max_runtime_seconds"])
+        manifests: list[dict] = []
+        chunks_completed = 0
+        any_fail = False
+        for c_from, c_to in windows:
+            elapsed = (now() - started_at).total_seconds()
+            rem_time = max(0, int(runtime_budget - elapsed))
+            if req_remaining <= 0 or rem_time <= 0:
+                break
+            chunk_cfg = dict(cfg)
+            chunk_cfg["max_requests"] = req_remaining
+            chunk_cfg["max_runtime_seconds"] = rem_time
+            m = _stage_window(chunk_cfg, c_from, c_to, raw_root, http_get=http_get, sleep=sleep, now=now)
+            manifests.append(m)
+            req_remaining -= int(m.get("requests", 0))
+            out_m = m.get("outcome") or classify_outcome(m)
+            if out_m == "ok" and m.get("complete"):
+                chunks_completed += 1
+            elif out_m == "fail":
+                any_fail = True
+                break
+            else:
+                break
+
+        all_complete = chunks_completed == len(windows) and not any_fail
+        last_m = manifests[-1] if manifests else {}
+        combined_errors = [e for m in manifests for e in m.get("errors", [])]
+        manifest = {
+            "api_url": cfg["api_url"],
+            "date_from": date_from.isoformat(),
+            "date_to": date_to.isoformat(),
+            "complete": all_complete,
+            "complete_with_skips": any(m.get("complete_with_skips") for m in manifests),
+            "pages": [p for m in manifests for p in m.get("pages", [])],
+            "releases": sum(int(m.get("releases", 0)) for m in manifests),
+            "requests": sum(int(m.get("requests", 0)) for m in manifests),
+            "splits": sum(int(m.get("splits", 0)) for m in manifests),
+            "skipped_unreadable": sum(int(m.get("skipped_unreadable", 0)) for m in manifests),
+            "retries": sum(int(m.get("retries", 0)) for m in manifests),
+            "errors": combined_errors,
+            "robots_refused": any(m.get("robots_refused") for m in manifests),
+            "http_4xx": next((m.get("http_4xx") for m in manifests if m.get("http_4xx")), None),
+            "kept_previous_pages": any(m.get("kept_previous_pages") for m in manifests),
+            "swapped_in": any(m.get("swapped_in") for m in manifests),
+            "time_budget_stop": any(m.get("time_budget_stop") for m in manifests) or (not all_complete and not any_fail and len(manifests) < len(windows)),
+            "outcome": "fail" if any_fail else ("ok" if all_complete else "amber"),
+        }
+        chunks_meta = {
+            "chunk_days": chunk_days,
+            "chunks_planned": len(windows),
+            "chunks_attempted": len(manifests),
+            "chunks_completed": chunks_completed,
+            "last_chunk_window": [last_m.get("date_from"), last_m.get("date_to")] if last_m else None,
+        }
+
     retrieved = now().strftime("%Y-%m-%d %H:%M SAST (Africa/Johannesburg)")
     rows, summary = build_delta_rows(raw_root, manifest, retrieved_at=retrieved, pinned=pinned_ocids(pinned_path))
     rows_path.parent.mkdir(parents=True, exist_ok=True)
@@ -545,6 +649,8 @@ def run_fetch(*, cfg: dict | None = None, today: date | None = None, raw_root: P
     summary["swapped_in"] = manifest.get("swapped_in", False)
     summary["time_budget_stop"] = bool(manifest.get("time_budget_stop"))
     summary["retries_5xx"] = manifest.get("retries", 0)
+    if chunks_meta is not None:
+        summary.update(chunks_meta)
     _write_json(summary_path, summary)
     return summary
 
@@ -554,4 +660,4 @@ def _write_json(path: Path, obj: dict) -> None:
     path.write_text(json.dumps(obj, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
 
-__all__ = ["run_fetch", "fetch_delta", "load_config", "FetchRefused", "scrub_url"]
+__all__ = ["run_fetch", "fetch_delta", "load_config", "plan_windows", "FetchRefused", "scrub_url"]

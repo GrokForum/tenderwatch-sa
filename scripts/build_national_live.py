@@ -29,6 +29,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--skip-fetch", action="store_true")
     ap.add_argument("--max-requests", type=int)
     ap.add_argument("--max-runtime-seconds", type=int)
+    ap.add_argument("--chunk-days", type=int)
+    ap.add_argument("--require-complete", action="store_true")
     a = ap.parse_args(argv)
     try:
         result = run_national_live_build(
@@ -36,6 +38,8 @@ def main(argv: list[str] | None = None) -> int:
             fetch=not a.skip_fetch,
             max_requests=a.max_requests,
             max_runtime_seconds=a.max_runtime_seconds,
+            chunk_days=a.chunk_days,
+            require_complete=a.require_complete,
         )
     except Exception as e:  # noqa: BLE001
         print(json.dumps({"build": "FAIL", "error": f"{type(e).__name__}: {e}"}, indent=2))

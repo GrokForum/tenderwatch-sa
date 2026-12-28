@@ -33,6 +33,19 @@ GEO_FILE = "sa_geo_municipalities.json"
 
 PROVINCE_CODES = ("EC", "FS", "GP", "KZN", "LP", "MP", "NC", "NW", "WC")
 
+PROVINCE_NAMES = {
+    "EC": "Eastern Cape",
+    "FS": "Free State",
+    "GP": "Gauteng",
+    "KZN": "KwaZulu-Natal",
+    "LP": "Limpopo",
+    "MP": "Mpumalanga",
+    "NC": "Northern Cape",
+    "NW": "North West",
+    "WC": "Western Cape",
+}
+UNASSIGNED_PROVINCE_LABEL = "National / unassigned"
+
 MATCHED = "matched"
 NOT_MUNICIPAL = "not_municipal"
 UNMATCHED_MUNICIPAL = "unmatched_municipal"
@@ -273,3 +286,50 @@ def render_buyers_geo(joined: Mapping, lock: Mapping | None = None) -> str:
         "buyers": joined["buyers"],
     }
     return json.dumps(doc, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
+
+def province_row_coverage(rows: Iterable[Mapping], joined: Mapping) -> list[dict]:
+    """CHG-TW-034: counts-only award-row and buyer coverage by canonical province code.
+
+    Uses the already-verified buyer geography join so every row is accounted for under one of the
+    nine canonical province codes or under province_code null (national/unassigned buyers).
+    Never emits supplier names. Fails closed if counts do not add up or a province code is invalid.
+    """
+    by_buyer: dict[str, tuple[str | None, str]] = {}
+    for entry in joined.get("buyers") or []:
+        pc = entry.get("province_code")
+        if pc is not None and pc not in PROVINCE_CODES:
+            raise GeoError("non-canonical province code in geo join; not building")
+        by_buyer[entry["buyer"]] = (pc, entry["geo_status"])
+
+    buckets: dict[str | None, dict] = {}
+    total_rows = 0
+    for r in rows:
+        total_rows += 1
+        buyer = (r.get("buyer_name") or "").strip()
+        pc, status = by_buyer.get(buyer, (None, NOT_MUNICIPAL))
+        if pc is not None and pc not in PROVINCE_CODES:
+            raise GeoError("non-canonical province code in row coverage; not building")
+        b = buckets.setdefault(pc, {"buyers": set(), "municipal_buyers": set(), "rows": 0})
+        if buyer:
+            b["buyers"].add(buyer)
+            if status == MATCHED:
+                b["municipal_buyers"].add(buyer)
+        b["rows"] += 1
+
+    ordered_keys: list[str | None] = [pc for pc in PROVINCE_CODES if pc in buckets]
+    if None in buckets:
+        ordered_keys.append(None)
+
+    out = [
+        {
+            "province_code": pc,
+            "province_name": PROVINCE_NAMES[pc] if pc is not None else UNASSIGNED_PROVINCE_LABEL,
+            "buyers": len(buckets[pc]["buyers"]),
+            "municipal_buyers": len(buckets[pc]["municipal_buyers"]),
+            "rows": buckets[pc]["rows"],
+        }
+        for pc in ordered_keys
+    ]
+    if sum(e["rows"] for e in out) != total_rows:
+        raise GeoError("province row coverage counts do not add up; not building")
+    return out

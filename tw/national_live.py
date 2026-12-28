@@ -30,6 +30,10 @@ class LiveConfigError(RuntimeError):
     pass
 
 
+class DeltaFetchFailed(RuntimeError):
+    """Raised when the live eTenders delta fetch failed or staged delta artifacts are missing (CHG-TW-034)."""
+
+
 def load_live_config(path: Path = CONFIG) -> dict:
     cfg = json.loads(path.read_text(encoding="utf-8"))
     if cfg.get("env") != "DEV":
@@ -134,14 +138,44 @@ def _read_jsonl(path: Path) -> list[dict]:
         return [json.loads(line) for line in fh if line.strip()]
 
 
+def validate_delta_state(
+    delta_summary: Mapping | None,
+    delta_rows_path: Path,
+    *,
+    require_complete: bool = False,
+) -> dict:
+    """CHG-TW-034: fail closed if the delta fetch failed, is missing, or staged rows are absent."""
+    if not isinstance(delta_summary, Mapping):
+        raise DeltaFetchFailed("delta fetch summary missing; fail closed")
+    outcome = delta_summary.get("outcome")
+    if outcome == "fail":
+        reason = delta_summary.get("fail_reason") or "delta fetch failed"
+        raise DeltaFetchFailed(f"delta fetch outcome is fail ({reason}); fail closed")
+    if outcome not in ("ok", "amber"):
+        raise DeltaFetchFailed(f"delta fetch outcome {outcome!r} is not ok or amber; fail closed")
+    if require_complete and outcome != "ok":
+        raise DeltaFetchFailed(f"delta fetch outcome is {outcome!r} and require_complete is set; fail closed")
+    if not delta_rows_path.is_file():
+        raise DeltaFetchFailed("staged delta rows file missing; fail closed")
+    return {
+        "outcome": outcome,
+        "complete": bool(delta_summary.get("complete")),
+        "require_complete": bool(require_complete),
+    }
+
+
 def run_national_live_build(
     *,
     out_dir: Path = DEFAULT_OUT,
     fetch: bool = True,
     max_requests: int | None = None,
     max_runtime_seconds: int | None = None,
+    chunk_days: int | None = None,
+    require_complete: bool = False,
     cfg: dict | None = None,
     fetch_cfg: dict | None = None,
+    delta_rows_path: Path | None = None,
+    delta_summary_path: Path | None = None,
     today: date | None = None,
     now: Callable[[], datetime] | None = None,
 ) -> dict:
@@ -149,6 +183,8 @@ def run_national_live_build(
     live_cfg = cfg or load_live_config()
     nat_cfg = national.load_national_config()
     dev_cfg = load_dev_config()
+    rows_path = ocds_delta.DELTA_ROWS if delta_rows_path is None else Path(delta_rows_path)
+    summary_path = ocds_delta.DELTA_SUMMARY if delta_summary_path is None else Path(delta_summary_path)
 
     delta_summary: dict | None = None
     if fetch:
@@ -161,13 +197,27 @@ def run_national_live_build(
             pinned = ocds_input_path(dev_cfg)
         except FileNotFoundError:
             pinned = None
-        delta_summary = ocds_delta.run_fetch(cfg=fcfg, today=today, pinned_path=pinned, now=now)
-    elif ocds_delta.DELTA_SUMMARY.is_file():
-        delta_summary = json.loads(ocds_delta.DELTA_SUMMARY.read_text(encoding="utf-8"))
+        delta_summary = ocds_delta.run_fetch(
+            cfg=fcfg,
+            today=today,
+            rows_path=rows_path,
+            summary_path=summary_path,
+            pinned_path=pinned,
+            now=now,
+            chunk_days=chunk_days,
+        )
+    elif summary_path.is_file():
+        delta_summary = json.loads(summary_path.read_text(encoding="utf-8"))
+
+    delta_validation = validate_delta_state(
+        delta_summary,
+        rows_path,
+        require_complete=require_complete,
+    )
 
     city_rows = _read_jsonl(site_build.CLASSIFIED)
     pinned_rows = national.ingest("all", cfg=nat_cfg)
-    delta_rows = _read_jsonl(ocds_delta.DELTA_ROWS)
+    delta_rows = _read_jsonl(rows_path)
     extra_rows, merge_stats = merge_national_live_rows(city_rows, pinned_rows, delta_rows)
 
     min_rows = int(live_cfg.get("min_total_rows") or 0)
@@ -192,4 +242,5 @@ def run_national_live_build(
     result["municipal_buyers"] = len(muni)
     result["merge"] = merge_stats
     result["delta_fetch"] = delta_summary
+    result["delta_validation"] = delta_validation
     return result

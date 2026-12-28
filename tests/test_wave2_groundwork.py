@@ -154,7 +154,7 @@ def test_non_municipal_buyers_are_null_with_not_municipal():
 
 
 def test_municipal_looking_buyer_without_match_is_unmatched_not_guessed():
-    j = geo.join_buyers(["Qwertyville Local Municipality", "Ubuhlebezwe Local Municipality"])
+    j = geo.join_buyers(["Qwertyville Local Municipality", "Zorblax District Municipality"])
     for x in j["buyers"]:
         assert x["mdb_code"] is None
         assert x["geo_status"] == "unmatched_municipal" and x["geo_reason"] == "unmatched_municipal"

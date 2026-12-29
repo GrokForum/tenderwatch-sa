@@ -481,15 +481,20 @@ NAV = ('<nav aria-label="Site"><a href="/">Register</a><a href="/method/">Source
        '<a href="/privacy/">Privacy and contact</a></nav>')
 
 
-def page(title: str, body: str, *, counter: bool = False, etenders_retrieved: str = "") -> str:
-    gc = ""
-    if counter:
-        gc = (
-            '<img src="https://grokforum.goatcounter.com/count?p=/tenderwatch/" alt="">\n'
-            '<img class="gc-views" '
-            'src="https://grokforum.goatcounter.com/counter//tenderwatch/.svg?no_branding=1" '
-            'alt="Views for this page">\n'
-        )
+SHARED_PRIVACY_PATH = Path(__file__).resolve().parent.parent / "shared" / "watch-privacy-shared-section.html"
+
+
+def _gc_pixel(path: str) -> str:
+    norm = "/404/" if path == "/404.html" else path
+    if not norm.startswith("/"):
+        norm = "/" + norm
+    if not norm.endswith("/"):
+        norm = norm + "/"
+    return f'<img src="https://grokforum.goatcounter.com/count?p=/tenderwatch{norm}" alt="" width="1" height="1">\n'
+
+
+def page(title: str, body: str, *, path: str = "/", counter: bool = True, etenders_retrieved: str = "") -> str:
+    gc = _gc_pixel(path) if counter else ""
     health = H.markup(H.from_retrieved(etenders_retrieved))
     return (
         "<!doctype html>\n<html lang=\"en-ZA\">\n<head>\n<meta charset=\"utf-8\">\n"
@@ -636,7 +641,7 @@ def render_index(model: Mapping, *, etenders_retrieved: str, province_coverage: 
 {chr(10).join(rows_html)}
 </tbody></table></div>
 """.strip()
-    return page("Register", body, counter=True, etenders_retrieved=etenders_retrieved)
+    return page("Register", body, path="/", etenders_retrieved=etenders_retrieved)
 
 
 def render_method(model: Mapping, *, etenders_retrieved: str) -> str:
@@ -671,7 +676,7 @@ def render_method(model: Mapping, *, etenders_retrieved: str) -> str:
 <h2>Company registration numbers</h2>
 <p class="note"><em>Intended policy, not yet implemented on any of these sites: company registration numbers would be shown only where they appear in a public document we cite (for example an eTenders award notice or a company&#39;s own published page), with a link to that document. We do not use CIPC&#39;s website or searches, because CIPC&#39;s website terms restrict reproduction and publication (<a href="{CIPC_TERMS_URL}">CIPC Terms and conditions</a>). Where a source gives no number, the field would read &quot;Not published in source&quot;. {REG_NUMBER_SURVEY_HTML} This is a data gap, not a finding about any company. Not legal advice.</em> See <a href="{REG_NUMBERS_PATH}">Why we don&#39;t show company registration numbers</a>.</p>
 {_national_method(model)}""".strip()
-    return page("Sources and method", body, etenders_retrieved=etenders_retrieved)
+    return page("Sources and method", body, path="/method/", etenders_retrieved=etenders_retrieved)
 
 
 def _national_method(model: Mapping) -> str:
@@ -687,53 +692,50 @@ def _national_method(model: Mapping) -> str:
 
 
 def render_privacy(*, etenders_retrieved: str = "") -> str:
-    m = f'<a href="mailto:{ROLE_EMAIL}">{ROLE_EMAIL}</a>'
-    body = f"""
-<h1>Privacy and contact</h1>
-<section id="what"><h2>1. What this site is</h2>
-<p>{SITE_NAME} is a draft register of South African government tender awards. It shows indicators, not findings. It is built only from official public records.</p></section>
-<section id="data"><h2>2. What data it shows</h2>
+    shared_html = SHARED_PRIVACY_PATH.read_text(encoding="utf-8")
+    per_site_html = """<section id="about-this-site">
+<h2>About this site</h2>
+
+<h3>What this site is</h3>
+<p>TenderWatch SA is a draft register of South African government tender awards. It shows indicators, not findings. It is built only from official public records. The purpose is public accountability: to help people follow how public money is awarded. Our methodology is published on the <a href="/method/">Sources and method</a> page.</p>
+
+<h3>Sources</h3>
 <ul>
-<li>Tender award records as National Treasury's eTenders portal and the City of Cape Town publish them, each with a link to its source (see <a href="/method/">Sources and method</a>).</li>
-<li>A supplier is named only when a source shows it is a company or another juristic person. A supplier whose name is a person's name is treated as a private person unless the person is a politician, official or very public figure, was convicted by a court, or is a dead adult; see section 9.</li>
+<li><a href="https://data.open-contracting.org/en/publication/143">National Treasury eTenders OCDS data, via the Open Contracting data registry</a> and the <a href="https://ocds-api.etenders.gov.za/api/OCDSReleases">National Treasury eTenders OCDS public API</a>.</li>
+<li><a href="https://www.capetown.gov.za/work-and-business/doing-business-with-the-city/tenders-rfqs-and-supply/tenders-awarded/">City of Cape Town, tenders awarded registers</a> (monthly PDFs, each linked on the rows it supports).</li>
+</ul>
+
+<h3>What this site publishes and holds</h3>
+<p>Tender award records as National Treasury's eTenders portal and the City of Cape Town publish them, each with a link to its source. An indicator is a pattern in the public record that may merit a closer look. It is not a finding that anyone did anything wrong.</p>
+
+<h3>Names and masking on this site</h3>
+<ul>
+<li>A supplier is named only when a source shows it is a company or another juristic person. A supplier whose name is a person's name is treated as a private person unless the person is a politician, official or very public figure, was convicted by a court, or is a dead adult.</li>
 <li>Business and trading names of companies and juristic persons stay public.</li>
-<li>A personal-looking name is masked by default: its first character, five asterisks, then its last character. Some company names are masked the same way. Naming follows the watch-site privacy rules in section 9.</li>
+<li>A personal-looking name is masked by default: its first character, five asterisks, then its last character. Some company names are masked the same way. A masked row shows only the buyer, award date and usable value, cites the source at register level, and shows no tender reference.</li>
+<li>A name with no legal-form suffix in any source shows "Supplier name pending check" until a two-person check finds it is not a personal name.</li>
 <li>The site never shows ID numbers, home addresses, personal phone numbers or personal e-mail addresses.</li>
-</ul></section>
-<section id="purpose"><h2>3. Purpose and basis</h2>
-<p>The purpose is public accountability: to help people follow how public money is awarded.</p>
-<p>The site processes only information that public bodies have already published in official public records, and shows it as found, with its source.</p>
-<p>The lawful basis is the processing of information in public records that the data subject or a public body made public, for this accountability purpose <strong>[legal wording unverified]</strong>.</p></section>
-<section id="not"><h2>4. What the site does not do</h2>
-<p>The site uses no cookies. It has no forms and no accounts. It uses one self-hosted script that only shows how fresh the page is; it makes no network calls and sets no cookies or storage; the date shows without it. An image pixel and GoatCounter's official &quot;Views for this page&quot; SVG badge are used on the home page only. The visible badge is fetched from GoatCounter on each home-page view. GoatCounter stores aggregates only: browser, operating system, country-level location, language, and path counts. IP addresses are not stored in the GoatCounter database. GoatCounter keeps an in-memory copy of the IP address and User-Agent for up to 8 hours. Individual pageviews stay off. The public counter setting is used to display the badge. Hosted data is in Finland and Germany; the operator is in Ireland.</p></section>
-<section id="corrections"><h2>5. Corrections, removal and right of reply</h2>
-<p>To ask for a correction or a removal, or to reply about a record, send an e-mail to {m}.</p>
-<p>Identify the record by its award date and its tender reference. Where no tender reference is shown (masked rows), identify it by its buyer and the award value shown on the row. Do not send ID numbers, phone numbers or addresses.</p></section>
-<section id="retention"><h2>6. How long data stays</h2>
-<p>Each build replaces the published files. Earlier versions stay in the site's version history.</p></section>
-<section id="responsible"><h2>7. Who is responsible</h2>
-<p>The responsible party is {RESPONSIBLE_PARTY}. Contact: {m}.</p></section>
-<section id="rights"><h2>8. Your rights</h2>
-<p>You can ask whether we hold information about you, and ask for a copy of it, by e-mail to {m}.</p>
-<p>You can ask for a correction of your information, or object to its processing, by e-mail to {m}.</p>
-<p>You can also complain to the <a href="{INFO_REGULATOR_URL}">Information Regulator (South Africa)</a>.</p></section>
-<section id="watch-rules"><h2>9. Watch-site privacy rules</h2>
-<p>The shared watch-site privacy rules apply on every watch site and are published here word for word.</p>
-<ol>
-<li>Politicians, officials and very public figures are named in their public role, with sources, even when they're accused or caught up in a scandal over public funds. The same rule applies on every site.</li>
-<li>People convicted by a court may be named.</li>
-<li>Private people who are accused, arrested or out on bail get initials or a description, like "a man, 34". Junior police officers count as private people here.</li>
-<li>Children are never named and their school is never given, whether they're a victim, a witness or accused, living or dead. We only link the article.</li>
-<li>Dead adults may be named the way the source names them.</li>
-<li>Places stay at town or police-station level, with no suburb, village, street, farm name or mall.</li>
-<li>Private people are never doxxed. That means no home address, phone, email, ID number, account details or family members.</li>
-<li>Source links are always kept and never dropped. If a link's address or headline breaks these rules, only our link text changes, to the outlet and date.</li>
-<li>Claims stay marked Alleged until they're proven or a court rules, and every fact has a source.</li>
-<li>Anything naming a private person gets a privacy review before it's published. Corrections and removal requests go to privacy@grokforum.site.</li>
-</ol>
-<p>On this site, Alleged covers items labelled Reported or Unconfirmed.</p></section>
-""".strip()
-    return page("Privacy and contact", body, etenders_retrieved=etenders_retrieved)
+<li>On this site, Alleged covers items labelled Reported or Unconfirmed.</li>
+</ul>
+
+<h3>Scores, ratings and replies</h3>
+<p>This site does not publish scores or ratings. Every indicator links to its sources, and each supplier named has a right of reply ("Right of reply: pending").</p>
+
+<h3>Visitor counter on this site</h3>
+<p>This site uses the GoatCounter visitor counter on every page. No view count is shown on the pages.</p>
+
+<h3>How long information stays</h3>
+<p>Each build replaces the published files. Earlier versions stay in the site's public repository history. E-mail sent to <a href="mailto:privacy@grokforum.site">privacy@grokforum.site</a> is kept in that mailbox while the request is handled.</p>
+
+<h3>Corrections on this site</h3>
+<p>To ask us to correct or remove a record, or to reply about a record, send an e-mail to <a href="mailto:privacy@grokforum.site">privacy@grokforum.site</a>. Identify the record by its award date and its tender reference. Where no tender reference is shown (masked rows), identify it by its buyer and the award value shown on the row. Do not send ID numbers, phone numbers or addresses.</p>
+</section>
+"""
+    body = f"""<h1>Privacy notice</h1>
+{shared_html}
+{per_site_html}"""
+    return page("Privacy notice", body, path="/privacy/", etenders_retrieved=etenders_retrieved)
+
 
 
 def render_registration_numbers(*, etenders_retrieved: str = "") -> str:
@@ -762,7 +764,7 @@ def render_registration_numbers(*, etenders_retrieved: str = "") -> str:
 <h2>Methodology note</h2>
 <p class="note"><em>Intended policy, not yet implemented on any of these sites: company registration numbers would be shown only where they appear in a public document we cite (for example an eTenders award notice or a company&#39;s own published page), with a link to that document. We do not use CIPC&#39;s website or searches, because CIPC&#39;s website terms restrict reproduction and publication (<a href="{CIPC_TERMS_URL}">CIPC Terms and conditions</a>). Where a source gives no number, the field would read &quot;Not published in source&quot;. {REG_NUMBER_SURVEY_HTML} This is a data gap, not a finding about any company. Not legal advice.</em></p>
 """.strip()
-    return page("Why we don't show company registration numbers", body, etenders_retrieved=etenders_retrieved)
+    return page("Why we don't show company registration numbers", body, path=REG_NUMBERS_PATH, etenders_retrieved=etenders_retrieved)
 
 
 def render_404(*, etenders_retrieved: str = "") -> str:
@@ -771,7 +773,7 @@ def render_404(*, etenders_retrieved: str = "") -> str:
 <p>There is no page at this address.</p>
 <ul><li><a href="/">Open the register</a></li><li><a href="/privacy/">Privacy and contact</a></li></ul>
 """.strip()
-    return page("Page not found", body, etenders_retrieved=etenders_retrieved)
+    return page("Page not found", body, path="/404/", etenders_retrieved=etenders_retrieved)
 
 
 ROBOTS = "User-agent: *\nDisallow: /\n"

@@ -116,7 +116,7 @@ def test_city_only_build_omits_national_province_table_while_national_build_rend
     assert sum(c["rows"] for c in nat_manifest["province_coverage"]) == 3
     assert scan_pii([nat_out / "index.html", nat_out / "manifest.json"], nat_out) == []
     privacy_html = (nat_out / "privacy" / "index.html").read_text(encoding="utf-8")
-    assert 'id="watch-rules"' in privacy_html
+    assert 'id="shared-privacy"' in privacy_html
 
 
 # --- 2. Fail-closed national live build --------------------------------------

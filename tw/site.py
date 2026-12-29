@@ -509,7 +509,8 @@ def page(title: str, body: str, *, counter: bool = False, etenders_retrieved: st
         f'<a href="{REG_NUMBERS_PATH}">Registration numbers</a> · '
         '<a href="/privacy/">Privacy and contact</a></p>\n'
         '<p><a href="https://watch.grokforum.site/">Part of the Watch network — watch.grokforum.site</a></p>\n'
-        f'<p>E&amp;OE. Findings are subject to the source data. <a href="/method/">Our methodology is published</a>. Report errors to <a href="mailto:{ROLE_EMAIL}">{ROLE_EMAIL}</a>; confirmed errors will be retracted.</p>\n'
+        '<p>Software: AGPL-3.0. Data and text: CC BY-SA 4.0.</p>\n'
+        f'<p><abbr title="Errors and omissions excepted">E&amp;OE</abbr>. Findings are subject to the source data. Our methodology is published on the <a href="/method/">Method</a> page. Report errors to <a href="mailto:{ROLE_EMAIL}">{ROLE_EMAIL}</a>; confirmed errors will be retracted.</p>\n'
         f"{gc}</footer>\n"
         "</body>\n</html>\n"
     )

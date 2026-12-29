@@ -187,9 +187,10 @@ def test_every_page_has_draft_noindex_privacy_csp(tmp_path: Path):
         assert 'href="https://watch.grokforum.site/"' in t, p
         assert "Part of the Watch network — watch.grokforum.site" in t, p
         assert 'href="https://watch.grokforum.site/?"' not in t, p
-        assert "E&amp;OE." in t, p
+        assert '<abbr title="Errors and omissions excepted">E&amp;OE</abbr>.' in t, p
+        assert "Software: AGPL-3.0. Data and text: CC BY-SA 4.0." in t, p
+        assert 'Our methodology is published on the <a href="/method/">Method</a> page.' in t, p
         assert "Findings are subject to the source data." in t, p
-        assert 'href="/method/">Our methodology is published</a>' in t, p
         assert 'href="mailto:privacy@grokforum.site"' in t, p
         assert "privacy@grokforum.site" in t, p
         assert "confirmed errors will be retracted" in t, p

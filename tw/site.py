@@ -724,6 +724,9 @@ def render_privacy(*, etenders_retrieved: str = "") -> str:
 <h3>Visitor counter on this site</h3>
 <p>This site uses the GoatCounter visitor counter on every page. No view count is shown on the pages.</p>
 
+<h3>Freshness script</h3>
+<p>The site uses one self-hosted script that only shows how fresh the page is; it makes no network calls and sets no cookies or storage; the date shows without it.</p>
+
 <h3>How long information stays</h3>
 <p>Each build replaces the published files. Earlier versions stay in the site's public repository history. E-mail sent to <a href="mailto:privacy@grokforum.site">privacy@grokforum.site</a> is kept in that mailbox while the request is handled.</p>
 

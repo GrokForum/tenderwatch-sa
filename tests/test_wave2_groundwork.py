@@ -268,7 +268,7 @@ def test_guardrails_stay_on(built):
         assert '<meta name="robots" content="noindex, nofollow">' in t, p
         assert "<strong>DRAFT.</strong>" in t, p
     privacy = (out / "privacy" / "index.html").read_text(encoding="utf-8")
-    assert 'id="watch-rules"' in privacy
+    assert 'id="shared-privacy"' in privacy
     assert privacy.count("<li>") >= 10
     assert "Business and trading names of companies and juristic persons stay public." in privacy
     for rel in ("sitemap.xml", "llms.txt", "buyers_geo.json", "manifest.json"):

@@ -204,31 +204,28 @@ def test_every_page_has_draft_noindex_privacy_csp(tmp_path: Path):
         "img-src 'self' data: https://grokforum.goatcounter.com; "
         "base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
     )
-    pixel = "https://grokforum.goatcounter.com/count?p=/tenderwatch/"
-    badge = "https://grokforum.goatcounter.com/counter//tenderwatch/.svg?no_branding=1"
     home = (tmp_path / "index.html").read_text(encoding="utf-8")
     assert f'<meta http-equiv="Content-Security-Policy" content="{csp}">' in home
-    assert home.count(pixel) == 1
-    assert home.count(badge) == 1
-    assert f'src="{badge}" alt="Views for this page"' in home
+    assert home.count('src="https://grokforum.goatcounter.com/count?p=/tenderwatch/"') == 1
+    assert "goatcounter.com/counter" not in home
     assert "count.js" not in home
     assert "gc.zgo.at" not in home
     assert home.count("<script") == 1
     assert "no analytics" not in priv.lower()
     assert "no trackers" not in priv.lower()
-    assert "The visible badge is fetched from GoatCounter on each home-page view" in priv
+    assert "This site uses the GoatCounter visitor counter on every page." in priv
     assert "one self-hosted script that only shows how fresh the page is; it makes no network calls and sets no cookies or storage; the date shows without it." in priv
     assert "without it.." not in priv
     assert "no cookies" in priv
-    for rel in (
-        "method/index.html",
-        "method/registration-numbers/index.html",
-        "privacy/index.html",
-        "404.html",
+    for rel, gc_path in (
+        ("method/index.html", "/tenderwatch/method/"),
+        ("method/registration-numbers/index.html", "/tenderwatch/method/registration-numbers/"),
+        ("privacy/index.html", "/tenderwatch/privacy/"),
+        ("404.html", "/tenderwatch/404/"),
     ):
         t = (tmp_path / rel).read_text(encoding="utf-8")
         assert f'<meta http-equiv="Content-Security-Policy" content="{csp}">' in t, rel
-        assert "goatcounter.com/count" not in t, rel
+        assert t.count(f'src="https://grokforum.goatcounter.com/count?p={gc_path}"') == 1, rel
         assert "goatcounter.com/counter" not in t, rel
         assert "count.js" not in t, rel
         assert t.count("<script") == 1 and '<script src="/health-line.js" defer></script>' in t, rel
@@ -697,8 +694,8 @@ WATCH_PRIVACY_RULES = (
 def test_privacy_page_lists_the_ten_watch_privacy_rules_verbatim(tmp_path: Path):
     site.build_site(fixture_rows(), tmp_path, etenders_retrieved="2026-10-19")
     priv = (tmp_path / "privacy" / "index.html").read_text(encoding="utf-8")
-    assert '<section id="watch-rules">' in priv
-    block = priv.split('<section id="watch-rules">', 1)[1].split("</section>", 1)[0]
+    assert '<section id="shared-privacy">' in priv
+    block = priv.split('<section id="shared-privacy">', 1)[1].split("</section>", 1)[0]
     items = re.findall(r"<li>(.*?)</li>", block, flags=re.S)
     assert items == list(WATCH_PRIVACY_RULES)
     assert block.index("<ol>") < block.index("<li>")
@@ -710,7 +707,7 @@ def test_method_page_points_to_the_watch_privacy_rules(tmp_path: Path):
     priv = (tmp_path / "privacy" / "index.html").read_text(encoding="utf-8")
     assert "Private individuals are not identified." not in method
     assert '<a href="/privacy/#watch-rules">watch-site privacy rules</a>' in method
-    assert '<section id="watch-rules">' in priv
+    assert '<section id="shared-privacy">' in priv
     assert "Reported, Unconfirmed" in method
 
 
@@ -721,7 +718,7 @@ WATCH_PRIVACY_RULES_SHA256 = "0c19ada087cacbe9e613459ee59a2747350b0bb63e856a206e
 
 
 def _rendered_rules(priv: str) -> list[str]:
-    block = priv.split('<section id="watch-rules">', 1)[1].split("</ol>", 1)[0]
+    block = priv.split('<section id="shared-privacy">', 1)[1].split("</ol>", 1)[0]
     return [html.unescape(x) for x in re.findall(r"<li>(.*?)</li>", block, flags=re.S)]
 
 
@@ -737,18 +734,16 @@ def test_naming_and_masking_sentences_point_to_section_9(tmp_path: Path):
     site.build_site(fixture_rows(), tmp_path, etenders_retrieved="2026-10-19")
     priv = (tmp_path / "privacy" / "index.html").read_text(encoding="utf-8")
     method = (tmp_path / "method" / "index.html").read_text(encoding="utf-8")
-    # MF1: privacy notice, section 2
+    # MF1: privacy notice, per-site section
     assert ("A supplier whose name is a person's name is treated as a private person unless the person is a "
-            "politician, official or very public figure, was convicted by a court, or is a dead adult; "
-            "see section 9.") in priv
+            "politician, official or very public figure, was convicted by a court, or is a dead adult.") in priv
     assert "<li>A personal-looking name is masked by default: its first character" in priv
-    assert "Naming follows the watch-site privacy rules in section 9." in priv
     assert "<li>A personal-looking name is masked: " not in priv
     # MF2: method page, "What each row shows"
     assert ('(for example "(Pty) Ltd" or "CC"), unless the watch-site privacy rules allow the name to be shown.'
             in method)
     assert "<li>By default, a personal-looking name, and a company name held for privacy, is masked to a fixed 7" in method
     assert "<li>A personal-looking name, and a company name held for privacy, is masked" not in method
-    # C1: label mapping next to the rules list
-    section = priv.split('<section id="watch-rules">', 1)[1].split("</section>", 1)[0]
-    assert "<p>On this site, Alleged covers items labelled Reported or Unconfirmed.</p>" in section
+    # C1: label mapping in per-site section
+    section = priv.split('<section id="about-this-site">', 1)[1].split("</section>", 1)[0]
+    assert "<li>On this site, Alleged covers items labelled Reported or Unconfirmed.</li>" in section

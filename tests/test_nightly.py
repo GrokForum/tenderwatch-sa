@@ -238,7 +238,7 @@ def test_publish_fast_forwards_the_site_when_enabled(tmp_path: Path):
     assert "data: nightly build 2026-11-20 (CHG-TW-007)" in log
     ident = subprocess.run(["git", "log", "-1", "--format=%an <%ae>|%cn <%ce>", "main"], cwd=origin,
                            capture_output=True, text=True).stdout.strip()
-    assert ident == "TenderWatch publisher <319833888+GrokForum@users.noreply.github.com>|TenderWatch publisher <319833888+GrokForum@users.noreply.github.com>"
+    assert ident == "GrokForum <319833888+GrokForum@users.noreply.github.com>|GrokForum <319833888+GrokForum@users.noreply.github.com>"
     assert nightly.publish_to_site(staging, site_dir, cfg, True, "2026-11-21", allowed_remotes={str(origin)}) == "unchanged"
     assert (site_dir / "CNAME").read_text() == "tenderwatch.example\n"  # never touched
 
@@ -266,7 +266,7 @@ def test_log_branch_gets_one_commit_per_night_and_is_not_pushed(tmp_path: Path):
     assert nightly.commit_log({**base, "date_sast": "2026-11-20"}, CFG, root=repo, worktree=wt) == "committed (not pushed)"
     assert nightly.commit_log({**base, "date_sast": "2026-11-21", "result": "FAIL"}, CFG, root=repo, worktree=wt) == "committed (not pushed)"
     log = subprocess.run(["git", "log", "--format=%s", "ops/nightly-log"], cwd=repo, capture_output=True, text=True).stdout
-    assert log.splitlines() == ["nightly 2026-11-21 scheduled: FAIL (CHG-TW-007)", "nightly 2026-11-20 scheduled: PASS (CHG-TW-007)"]
+    assert log.splitlines() == ["nightly 2026-11-21 scheduled: FAIL (run log)", "nightly 2026-11-20 scheduled: PASS (run log)"]
     rows = list(csv.DictReader((wt / "nightly" / "results.csv").open()))
     assert [r["result"] for r in rows] == ["PASS", "FAIL"]
     files = subprocess.run(["git", "ls-tree", "-r", "--name-only", "ops/nightly-log"], cwd=repo, capture_output=True, text=True).stdout.split()

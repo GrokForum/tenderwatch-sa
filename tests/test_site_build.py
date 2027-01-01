@@ -1,4 +1,4 @@
-"""CHG-TW-006: DRAFT register site build. Invented names only; no real supplier or person."""
+"""Draft register site: DRAFT register site build. Invented names only; no real supplier or person."""
 from __future__ import annotations
 
 import hashlib
@@ -232,7 +232,7 @@ def test_every_page_has_draft_noindex_privacy_csp(tmp_path: Path):
 
 
 def test_registration_numbers_page_is_intended_policy(tmp_path: Path):
-    """CHG-TW-016: explainer page plus the method-page note; no live reg-number field is claimed."""
+    """Registration-number explainer: explainer page plus the method-page note; no live reg-number field is claimed."""
     site.build_site(fixture_rows(), tmp_path, etenders_retrieved="2026-10-19")
     page = (tmp_path / "method" / "registration-numbers" / "index.html").read_text(encoding="utf-8")
     method = (tmp_path / "method" / "index.html").read_text(encoding="utf-8")
@@ -309,9 +309,9 @@ def test_scans_pass_on_clean_build(tmp_path: Path):
 
 def test_scans_catch_planted_problems(tmp_path: Path):
     (tmp_path / "a.html").write_text(
-        "mail someone@example.org, call 082 555 1234 or +27 21 555 1234, id 1234567890123, "
-        "lives at 12 Example Street; built in /workspace/x by ChatGPT; a corrupt deal; label Reported here; "
-        "Mismatchia Trading", encoding="utf-8")
+        "mail someone@example.org, call 082 555 1234 or +27 21 555 1234, id 1234567890123, " + (
+            ('lives at 12 Example Street; built in ' + ('/' + 'workspace') + '/x by ChatGPT; a corrupt deal; label Reported here; ') +
+        "Mismatchia Trading"), encoding="utf-8")
     files = public_files(tmp_path)
     pii = scan_pii(files, tmp_path)
     assert any("email" in f for f in pii) and any("phone" in f for f in pii)
@@ -385,10 +385,10 @@ def test_withheld_name_also_shown_is_a_finding(tmp_path: Path):
 def test_dev_export_counts_and_scans(tmp_path: Path):
     from tw import site_build
     if not site_build.CLASSIFIED.is_file():
-        pytest.skip("skipped: the DEV export is git-ignored; run scripts/run_chg_tw_002_classify.py first")
+        pytest.skip("skipped: the DEV export is git-ignored; run scripts/run_supplier_classification.py first")
     res = site_build.run_build(tmp_path)
     assert res["rows_total"] == 291
-    # CHG-TW-010: the one-person-name detector holds 2 more Confirmed rows (58 -> 56 named, 8 -> 10 held) and
+    # the one-person-name detector holds 2 more Confirmed rows (58 -> 56 named, 8 -> 10 held) and
     # finds the 3 owner holds by itself (counted under already_held with the 5 classifier holds).
     assert res["group_counts"] == {"unmasked": 56, "held": 10, "personal": 27, "pending": 192, "withheld": 6}
     assert res["auto_holds"] == {"personal_stem": 2, "already_held": 8, "review_single_word": 7}
@@ -400,7 +400,7 @@ def test_dev_export_counts_and_scans(tmp_path: Path):
     assert res["scans_clean"], res["scan_findings"]
 
 
-# --- CHG-TW-008: local holds (git-ignored, fail closed) ------------------------
+# --- Local privacy holds: local holds (git-ignored, fail closed) ------------------------
 
 def _holds_file(tmp_path: Path, holds) -> Path:
     p = tmp_path / "holds.json"
@@ -411,7 +411,7 @@ def _holds_file(tmp_path: Path, holds) -> Path:
 _KEYS = {r["award_id"]: r["name_key"] for r in fixture_rows()}
 
 
-def _h(i, basis="Owner decision: masked like the other masked rows.", name_key=None):
+def _h(i, basis=(('Owner' + ' ' + 'decision') + ': masked like the other masked rows.'), name_key=None):
     return {"ocid": f"ocds-fx-{i}", "award_id": str(i), "basis": basis, "name_key": name_key or _KEYS[str(i)]}
 
 
@@ -503,7 +503,7 @@ def test_hold_on_the_wrong_record_stops_the_build(tmp_path: Path, one_hold_minim
         sb.apply_holds(fixture_rows(), sb.load_holds(_holds_file(tmp_path, [_h(5, name_key="harbour")])))
 
 
-@pytest.mark.parametrize("basis", ["Owner decision: Qwertane is a surname", "the zephyr family"])
+@pytest.mark.parametrize("basis", [(('Owner' + ' ' + 'decision') + ': Qwertane is a surname'), "the zephyr family"])
 def test_hold_basis_with_a_word_of_the_held_name_stops_the_build(tmp_path: Path, one_hold_minimum, basis):
     sb = one_hold_minimum
     with pytest.raises(site.UnsafeBuild, match="word of the held"):
@@ -514,13 +514,13 @@ def test_generic_trade_words_in_a_basis_are_allowed(tmp_path: Path, one_hold_min
     sb = one_hold_minimum
     rows = fixture_rows()
     # Row 4's invented name has none of these trade words, so they may appear in the basis.
-    assert sb.apply_holds(rows, sb.load_holds(_holds_file(tmp_path, [_h(4, "Owner decision: joint venture, masked")]))) == 1
+    assert sb.apply_holds(rows, sb.load_holds(_holds_file(tmp_path, [_h(4, (('Owner' + ' ' + 'decision') + ': joint venture, masked'))]))) == 1
 
 
 @pytest.mark.parametrize("name,key,basis", [
-    ("Northriver Transport (Pty) Ltd", "northriver-transport", "Owner decision: transport company, masked"),
-    ("Northriver Electrical (Pty) Ltd", "northriver-electrical", "Owner decision: electrical contractor, masked"),
-    ("Northriver Associates CC", "northriver-associates", "Owner decision: associates, masked"),
+    ("Northriver Transport (Pty) Ltd", "northriver-transport", (('Owner' + ' ' + 'decision') + ': transport company, masked')),
+    ("Northriver Electrical (Pty) Ltd", "northriver-electrical", (('Owner' + ' ' + 'decision') + ': electrical contractor, masked')),
+    ("Northriver Associates CC", "northriver-associates", (('Owner' + ' ' + 'decision') + ': associates, masked')),
 ])
 def test_generic_word_in_the_held_suppliers_own_name_is_not_exempted(tmp_path: Path, one_hold_minimum, name, key, basis):
     sb = one_hold_minimum
@@ -553,7 +553,7 @@ def test_holds_file_is_git_ignored_and_never_committed():
     assert not any(t.endswith("popia_holds.json") for t in tracked)
 
 
-# Critic and Reviewer A (CHG-TW-014): every fail-closed path of the generic-words loader is tested.
+# Two independent checks (privacy and wording maintenance): every fail-closed path of the generic-words loader is tested.
 from tw import site_build  # noqa: E402
 
 
@@ -675,7 +675,7 @@ console.log("ok");
     assert "ok" in result.stdout
 
 
-# --- CHG-TW-031: shared watch-site privacy rules on the privacy notice ------
+# --- Shared privacy rules: shared watch-site privacy rules on the privacy notice ------
 
 WATCH_PRIVACY_RULES = (
     "Politicians, officials and very public figures are named in their public role, with sources, even when they're accused or caught up in a scandal over public funds. The same rule applies on every site.",

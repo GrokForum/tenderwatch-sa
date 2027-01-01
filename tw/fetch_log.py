@@ -1,4 +1,4 @@
-"""CHG-TW-009: every collector fetch is recorded; a failed fetch is never silent.
+"""Fetch-error recording: every collector fetch is recorded; a failed fetch is never silent.
 
 A collector wraps each HTTP request with ``FetchLog.call`` (or records it with ``ok``/``error``/``skipped``).
 Errors are classified so the run record and the data-quality report can say *why* a source was not read:

@@ -1,6 +1,6 @@
-"""CHG-TW-004 lookup-pool scoring (pure functions; no I/O, no names printed).
+"""Registration-number matching lookup-pool scoring (pure functions; no I/O, no names printed).
 
-Used by scripts/count_chg_tw_004_lookup_pool.py and tested in
+Used by scripts/count_lookup_pool.py and tested in
 tests/test_lookup_pool.py with synthetic records.
 
 Unknown dates

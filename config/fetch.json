@@ -1,5 +1,5 @@
 {
-  "rfc": "CHG-TW-027",
+  "rfc": "incremental eTenders fetch",
   "env": "DEV",
   "source": "National Treasury eTenders OCDS public API (free, no login, no key)",
   "api_url": "https://ocds-api.etenders.gov.za/api/OCDSReleases",

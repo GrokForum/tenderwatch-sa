@@ -310,7 +310,7 @@ def light_fetch(
     if request_pause_s is None and city.get("request_pause_s") is not None:
         pause = float(city["request_pause_s"])
     requests_made = 0
-    log = FetchLog(SOURCE_ID)  # CHG-TW-009: every request is recorded; errors are classified, never silent
+    log = FetchLog(SOURCE_ID)  # every request is recorded; errors are classified, never silent
 
     def polite_get(url: str, dest: Path | None = None) -> bytes:
         nonlocal requests_made

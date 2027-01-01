@@ -1,8 +1,8 @@
-"""CHG-TW-027: fetch the recent eTenders OCDS releases (the delta since the pinned OCP file) and stage award rows.
+"""Incremental eTenders fetch: fetch the recent eTenders OCDS releases (the delta since the pinned OCP file) and stage award rows.
 
 Source: the National Treasury eTenders OCDS public API (free, no login, no key):
 ``https://ocds-api.etenders.gov.za/api/OCDSReleases`` (swagger: ``/swagger/v1/swagger.json``). Terms: the
-publisher's "Learn more" page (``config/chg-tw-001-dev.json`` -> ``learn_more``) licenses use, publication and
+publisher's "Learn more" page (``config/initial-dev.json`` -> ``learn_more``) licenses use, publication and
 re-publication provided a link to the original source stays intact; the OCDS licence is PDDL.
 
 Rules built in (config/fetch.json):
@@ -15,7 +15,7 @@ Rules built in (config/fetch.json):
 * only http(s) URLs on the configured API host are requested; a ``links.next`` pointing elsewhere is ignored.
 * personal-information keys are stripped from each page before it is written (``tw.popia.strip_forbidden``);
   the manifest keeps the SHA-256 of the bytes received.
-* every request is recorded in a ``FetchLog`` (CHG-TW-009) and errors are classified, never silent.
+* every request is recorded in a ``FetchLog`` (fetch-error recording) and errors are classified, never silent.
 
 Nothing here publishes anything. Output goes to the git-ignored ``data/local/`` tree.
 """
@@ -55,21 +55,21 @@ HttpGet = Callable[..., tuple[int, bytes]]
 
 
 class FetchRefused(RuntimeError):
-    """robots.txt is unreadable (5xx / network) or disallows the API path: nothing is fetched."""
+    """Robots.txt is unreadable (5xx / network) or disallows the API path: nothing is fetched."""
 
 
 def load_config(path: Path = CONFIG) -> dict:
     cfg = json.loads(path.read_text(encoding="utf-8"))
     if cfg.get("env") != "DEV":
-        raise RuntimeError("CHG-TW-027 config must name env DEV")
+        raise RuntimeError("incremental eTenders fetch config must name env DEV")
     for key in ("api_url", "robots_url"):
         parts = urlsplit(cfg[key])
         if parts.scheme != "https":
-            raise RuntimeError("CHG-TW-027 fetch URLs must be https")
+            raise RuntimeError("Incremental eTenders fetch URLs must be https")
         if parts.username or parts.password or "@" in parts.netloc:
-            raise RuntimeError("CHG-TW-027 fetch URLs must not carry user information")
+            raise RuntimeError("Incremental eTenders fetch URLs must not carry user information")
     if urlsplit(cfg["robots_url"]).hostname != urlsplit(cfg["api_url"]).hostname:
-        raise RuntimeError("CHG-TW-027 robots.txt must be on the API host")
+        raise RuntimeError("incremental eTenders fetch robots.txt must be on the API host")
     if int(cfg["page_size"]) > 100:
         raise RuntimeError("page_size above 100 is refused by the API (HTTP 500)")
     return cfg
@@ -146,7 +146,7 @@ def window_for(cfg: dict, today: date, state: dict | None = None) -> tuple[date,
 
 
 def plan_windows(date_from: date, date_to: date, *, chunk_days: int | None = None) -> list[tuple[date, date]]:
-    """CHG-TW-034: split [date_from, date_to] into consecutive inclusive chunks for resumable look-back."""
+    """National eTenders reliability improvements: split [date_from, date_to] into consecutive inclusive chunks for resumable look-back."""
     if date_from > date_to:
         raise ValueError("date_from must not be after date_to")
     if chunk_days is None:
@@ -174,7 +174,7 @@ def fetch_delta(cfg: dict, date_from: date, date_to: date, raw_dir: Path, *,
     api_host = urlsplit(cfg["api_url"]).netloc
     takes_timeout = "timeout" in inspect.signature(get).parameters
     manifest: dict = {
-        "rfc": "CHG-TW-027", "source_id": SOURCE_ID, "api_url": cfg["api_url"], "licence": cfg["licence"],
+        "rfc": "incremental eTenders fetch", "source_id": SOURCE_ID, "api_url": cfg["api_url"], "licence": cfg["licence"],
         "learn_more": cfg["learn_more"], "date_from": date_from.isoformat(), "date_to": date_to.isoformat(),
         "started_sast": now().isoformat(timespec="seconds"), "page_size": int(cfg["page_size"]),
         "pages": [], "releases": 0, "complete": False, "skipped_unreadable": 0, "errors": [],
@@ -373,8 +373,8 @@ def fetch_delta(cfg: dict, date_from: date, date_to: date, raw_dir: Path, *,
 
 def classify_outcome(manifest: dict, hard_fail: str | None = None) -> str:
     """``ok`` (complete, no skips), ``amber`` (a fetch gap: time or request cap, unreadable notices, HTTP 5xx) or
-    ``fail`` (robots refusal, a redirect to another host, HTTP 4xx, or zero pages read). Reviewers' proposal, pending
-    the owner's decision."""
+    ``fail`` (robots refusal, a redirect to another host, HTTP 4xx, or zero pages read). independent checks' proposal, pending
+    a recorded decision."""
     if manifest.get("robots_refused") or hard_fail or manifest.get("http_4xx") or not manifest.get("pages"):
         return "fail"
     return "ok" if manifest.get("complete") else "amber"
@@ -551,7 +551,7 @@ def _stage_window(
     manifest["kept_previous_pages"] = kept_previous
     manifest["swapped_in"] = swapped
     if swapped and manifest["complete"]:  # the state advances only when this run's pages were swapped in and it is complete
-        # CHG-TW-034 (Reviewer A must-fix): never move last_complete_to backwards. A resumed chunked run starts at
+        # National eTenders reliability improvements (the first assessor required corrections): never move last_complete_to backwards. A resumed chunked run starts at
         # last_complete_to minus overlap_days, so when chunk_days <= overlap_days an early chunk can end before the
         # stored date. Advance only when there is no stored date or this window ends strictly later.
         stored = read_state(raw_root).get("last_complete_to")

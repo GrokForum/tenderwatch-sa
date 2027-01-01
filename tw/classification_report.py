@@ -1,6 +1,6 @@
-"""CHG-TW-002 DEV classification run over the CHG-TW-001 warehouse rows.
+"""Supplier legal-form classification DEV classification run over the initial source survey warehouse rows.
 
-Reads the local (git-ignored) DEV warehouse written by the CHG-TW-001 pilot,
+Reads the local (git-ignored) DEV warehouse written by the initial source survey pilot,
 classifies every award supplier exactly once, writes a local classified
 warehouse and a local public export, and renders the DEV report (historical: private-repo; the repo has since been made public).
 No network access. No PublicFunds writes.
@@ -24,7 +24,7 @@ SAST = timezone(timedelta(hours=2), name="SAST")
 REPORT_PATH = ROOT / "docs" / "dev" / "supplier-classification-report.md"
 # Per-name lists are local DEV files only (git-ignored): the repository is to be
 # open-sourced, so no committed file carries a queued or held supplier name
-# (reviewer A, PR #3).
+# (the first assessor, PR #3).
 CHECK_QUEUE_PATH = ROOT / "data" / "local" / "check_queue.csv"
 CONFIRMED_PATH = ROOT / "data" / "local" / "confirmed_suppliers.csv"
 QUEUE_FIELDS = ["row_id", "supplier_name_ocds", "city_names_linked", "reason", "notes", "popia_hold", "sources", "award_year"]
@@ -92,7 +92,7 @@ def run(report_path: Path | None = None, ocds_path: Path | None = None) -> dict:
     awards = _load_jsonl(wh / "awards.jsonl")
     city_rows = _load_jsonl(wh / "city_register.jsonl")
     if len(awards) != EXPECTED_ROWS:
-        raise ValueError(f"expected {EXPECTED_ROWS} award-supplier rows from the CHG-TW-001 DEV run, got {len(awards)}")
+        raise ValueError(f"expected {EXPECTED_ROWS} award-supplier rows from the initial source survey DEV run, got {len(awards)}")
     digests = {a.get("sha256") for a in awards}
     if digests != {EXPECTED_OCDS_SHA256}:
         raise ValueError(f"warehouse rows are not from the pinned OCDS file: {digests}")
@@ -101,8 +101,8 @@ def run(report_path: Path | None = None, ocds_path: Path | None = None) -> dict:
 
     apply_classification(awards, city_rows)
     assert_no_silent_hide(awards, EXPECTED_ROWS)
-    n = write_checked_jsonl(wh / "awards_classified_chg_tw_002.jsonl", awards, context="warehouse.awards_classified")
-    public = write_public_export(ROOT / "data" / "local" / "export" / "chg-tw-002", awards)
+    n = write_checked_jsonl(wh / "awards_classified_suppliers.jsonl", awards, context="warehouse.awards_classified")
+    public = write_public_export(ROOT / "data" / "local" / "export" / "supplier-classification", awards)
     assert len(public) == EXPECTED_ROWS == n
 
     # The public export must not carry any queued or held name.
@@ -112,7 +112,7 @@ def run(report_path: Path | None = None, ocds_path: Path | None = None) -> dict:
         raise AssertionError(f"{len(leaks)} withheld names found in the public export")
 
     stats = summarise(awards, public, before, check, started)
-    (wh / "chg-tw-002-summary.json").write_text(json.dumps(stats, indent=2) + "\n", encoding="utf-8")
+    (wh / "supplier-classification-summary.json").write_text(json.dumps(stats, indent=2) + "\n", encoding="utf-8")
     write_check_queue(CHECK_QUEUE_PATH, awards)
     write_confirmed(CONFIRMED_PATH, awards)
     _write_report(report_path or REPORT_PATH, stats)
@@ -132,7 +132,7 @@ def withheld_names(awards: list[dict]) -> set[str]:
 
 def summarise(awards: list[dict], public: list[dict], before: Counter, check: dict, started: str) -> dict:
     return {
-        "rfc": "CHG-TW-002",
+        "rfc": "supplier legal-form classification",
         "env": "DEV",
         "run_at": started,
         "publicfunds_pin": PUBLICFUNDS_PIN,
@@ -230,7 +230,7 @@ def _write_report(path: Path, s: dict) -> None:
     """Committed DEV report: counts and reason breakdowns only, no supplier names.
 
     Per-name lists go to the git-ignored local files (CHECK_QUEUE_PATH,
-    CONFIRMED_PATH). Reviewer A, PR #3.
+    CONFIRMED_PATH). the first assessor, PR #3.
     """
     c = s["source_field_check"]
     held_confirmed = s["popia_hold_by_status"].get("confirmed_juristic", 0)
@@ -248,10 +248,10 @@ def _write_report(path: Path, s: dict) -> None:
         if c.get("ocds_raw_checked")
         else "Raw OCDS file not available on this run; counts below use the warehouse copy of `awards[].suppliers[].name`."
     )
-    body = f"""# CHG-TW-002 DEV classification report
+    body = f"""# Supplier legal-form classification DEV classification report
 
 Environment: **DEV** (local box only). DEV run; publishes nothing. This report carries counts only: no supplier name, queued, held or confirmed.
-Run: {s['run_at']}. Input: the {s['rows']} City of Cape Town award-supplier rows of the CHG-TW-001 DEV run
+Run: {s['run_at']}. Input: the {s['rows']} City of Cape Town award-supplier rows of the initial source survey DEV run
 (OCDS SHA-256 `{s['ocds_sha256']}`, PublicFunds pin `{s['publicfunds_pin']}`, read-only) and the
 {c['city_rows']} City register rows from the same run. No new network fetch.
 
@@ -279,7 +279,7 @@ Plain reading:
 | `check_queue` | {total_queued} |
 | **Total classified** | **{total_confirmed + total_queued}** of {s['rows']} input rows (no row unclassified, none hidden) |
 
-Before (CHG-TW-001 rule): {s['before_supplier_type']}. After: {s['after_supplier_type']}.
+Before (initial source survey rule): {s['before_supplier_type']}. After: {s['after_supplier_type']}.
 
 ### By method
 
@@ -288,7 +288,7 @@ Before (CHG-TW-001 rule): {s['before_supplier_type']}. After: {s['after_supplier
 {_table(s['method'], sorted(s['method']))}
 
 `city_register_suffix`: the City register name linked on name + buyer carries the suffix. `ocds_suffix`: the OCDS name itself carries it. `*_before_trading_as`: the suffix is on the legal name before `t/a`.
-How the legal form was linked to the award (CHG-TW-001 §19: only a shared tender reference is a tight link):
+How the legal form was linked to the award (initial source survey §19: only a shared tender reference is a tight link):
 {_table(s['legal_form_link'], ('same_record', 'tender_ref', 'name_and_buyer_only'))}
 
 Legal-form fact label: {s['legal_form_fact_label']}. A suffix taken from a City name linked on name + buyer only is labelled
@@ -331,7 +331,7 @@ A trust is registered with the Master of the High Court, not CIPC: its CIPC indi
 
 {s['public_rows']} rows written (= input, no silent hide); {s['public_named']} carry a name (confirmed and not held).
 Every named row carries `supplier_name_fact_label` next to the name: {s['public_named_by_label']}
-(Reported = legal form from a City row linked on name + buyer only, CHG-TW-001 §19).
+(Reported = legal form from a City row linked on name + buyer only, initial source survey §19).
 Queued rows keep their row, status and reason, with the name withheld until the two-person check.
 
 ## 3. Remaining list for the two-person check ({total_queued} rows)

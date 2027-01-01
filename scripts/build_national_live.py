@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CHG-TW-032: DEV national live eTenders build and public-file scan (publishes nothing).
+"""National live eTenders feed: DEV national live eTenders build and public-file scan (publishes nothing).
 
     python3 scripts/build_national_live.py                       # live fetch + national merge + build + scans
     python3 scripts/build_national_live.py --skip-fetch          # reuse already-staged live delta rows

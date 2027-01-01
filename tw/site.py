@@ -1,10 +1,10 @@
-"""CHG-TW-006: build the static DRAFT register site from the DEV export.
+"""Draft register site: build the static DRAFT register site from the DEV export.
 
-Input: the CHG-TW-002 classified DEV rows (``data/local/warehouse/awards_classified_chg_tw_002.jsonl``,
+Input: the supplier legal-form classification classified DEV rows (``data/local/warehouse/awards_classified_suppliers.jsonl``,
 git-ignored) and an optional owner-lookup file (``data/local/lookups.csv``, git-ignored; absent today).
 Output: a directory of static files for the public site repo. Publishes nothing.
 
-Publication rules: CHG-TW-004 revision 7 and 8 (§13.2, §13.3, §13.5, §13.6, §13.7, §13.8).
+Publication rules: registration-number matching revision 7 and 8 (§13.2, §13.3, §13.5, §13.6, §13.7, §13.8).
 Every row is placed in exactly one group; all rows are accounted for:
 
 * ``unmasked``: confirmed juristic, no POPIA hold. Name shown with its fact label.
@@ -41,7 +41,7 @@ INFO_REGULATOR_URL = "https://inforegulator.org.za/"
 RIGHT_OF_REPLY = "Right of reply: pending"
 
 LABEL_CONFIRMED = "Confirmed"
-LABEL_REPORTED = "Reported, Unconfirmed"  # owner rule, CHG-TW-004 §13.7: one label, the comma is part of it
+LABEL_REPORTED = "Reported, Unconfirmed"  # owner rule, registration-number matching §13.7: one label, the comma is part of it
 LABEL_UNKNOWN = "Unknown"
 
 YEAR_PLACEHOLDER = "Year: ****, Reported, Unconfirmed"
@@ -78,7 +78,7 @@ CITY_INDEX_URL = (
     "tenders-rfqs-and-supply/tenders-awarded/"
 )
 CITY_ACK = "This information resides at and is the property of the City of Cape Town."
-CITY_BUYER = "City of Cape Town"  # the one buyer with a second source (its award registers); CHG-TW-011
+CITY_BUYER = "City of Cape Town"  # the one buyer with a second source (its award registers); additional buyers
 
 LEGAL_FORM_TEXT = {
     "company": "Company",
@@ -115,7 +115,7 @@ MANAGED_FILES = (
     "register.csv",
     "manifest.json",
     "health-line.js",
-    # CHG-TW-033 (Wave 2 shared groundwork)
+    # Shared geography and site metadata (shared groundwork)
     "sitemap.xml",
     "llms.txt",
     "buyers_geo.json",
@@ -130,7 +130,7 @@ class UnsafeBuild(AssertionError):
 
 
 def mask_name(name: str | None) -> str:
-    """Fixed 7-character mask (CHG-TW-004 §13.2): first and last letter or digit of the name stem.
+    """Fixed 7-character mask (registration-number matching §13.2): first and last letter or digit of the name stem.
 
     The stem is the name with outer brackets and any trailing legal-form suffix removed, ASCII-folded.
     First character upper case, last lower case, exactly five asterisks between. Fewer than two letters
@@ -187,7 +187,7 @@ def label_text(raw: str | None) -> str | None:
 
 
 def load_lookups(path: Path | None) -> dict[str, dict]:
-    """Owner CIPC lookup outcomes (git-ignored local file, CHG-TW-004 §4.5). Absent file: no lookups.
+    """Owner CIPC lookup outcomes (git-ignored local file, registration-number matching §4.5). Absent file: no lookups.
 
     Columns: name_key, result (found / not_found / several_matches), registration_year,
     registration_year_label (Confirmed or Reported, Unconfirmed; decided under the two-detail rule, §5).
@@ -216,7 +216,7 @@ def load_lookups(path: Path | None) -> dict[str, dict]:
 
 
 def year_cell(row: Mapping, group: str, lookup: Mapping | None) -> str | None:
-    """Exact year-cell text (CHG-TW-004 §13.8). None for a withheld row (no cell)."""
+    """Exact year-cell text (registration-number matching §13.8). None for a withheld row (no cell)."""
     if group == "withheld":
         return None
     if group == "personal":
@@ -233,7 +233,7 @@ def year_cell(row: Mapping, group: str, lookup: Mapping | None) -> str | None:
         if group == "held":
             # §13.8: a held masked row never shows a year digit; which text it shows for a Confirmed
             # year is an open owner question, so the build stops rather than guess.
-            raise UnsafeBuild("a held masked row has a Confirmed year; owner decision needed before building")
+            raise UnsafeBuild("a held masked row has a Confirmed year; recorded decision needed before building")
         return f"Year: {lookup['year']}, {LABEL_CONFIRMED}"
     raise UnsafeBuild("lookup without a usable label")
 
@@ -286,7 +286,7 @@ def build_rows(rows: Sequence[Mapping], *, lookups: Mapping[str, Mapping] | None
                municipal_buyers: set[str] | None = None) -> dict:
     """Display rows plus counts. Raises UnsafeBuild if any rule fails.
 
-    CHG-TW-011: I1 is counted per buyer, and only for buyers in ``municipal_buyers`` (the municipal financial
+    Additional buyers: I1 is counted per buyer, and only for buyers in ``municipal_buyers`` (the municipal financial
     year runs 1 July to 30 June; other buyers keep other years). ``None`` means every buyer (City-only builds).
     Owner lookups and the City register citation apply only to City of Cape Town rows.
     """
@@ -297,7 +297,7 @@ def build_rows(rows: Sequence[Mapping], *, lookups: Mapping[str, Mapping] | None
     counts = Counter(groups)
     year_counts: Counter = Counter()
 
-    # I1 (CHG-TW-004 §13.4): repeat awards per supplier per financial year, unmasked rows only.
+    # I1 (registration-number matching §13.4): repeat awards per supplier per financial year, unmasked rows only.
     def i1_applies(r: Mapping) -> bool:
         return municipal_buyers is None or (r.get("buyer_name") or "") in municipal_buyers
 
@@ -412,7 +412,7 @@ def build_rows(rows: Sequence[Mapping], *, lookups: Mapping[str, Mapping] | None
 
 
 def _national(model: Mapping) -> bool:
-    """True when the build holds any buyer other than the City (CHG-TW-011); City-only pages are unchanged."""
+    """True when the build holds any buyer other than the City (additional buyers); City-only pages are unchanged."""
     return any(b != CITY_BUYER for b in model.get("buyers") or [CITY_BUYER])
 
 
@@ -549,7 +549,7 @@ def _coverage(model: Mapping, etenders_retrieved: str) -> str:
 
 
 def _province_coverage_html(model: Mapping, province_coverage: Sequence[Mapping] | None) -> str:
-    """CHG-TW-034: counts-only national province breakdown (omitted on the City-only build)."""
+    """National eTenders reliability improvements: counts-only national province breakdown (omitted on the City-only build)."""
     if not _national(model) or not province_coverage:
         return ""
     total_rows = sum(int(e["rows"]) for e in province_coverage)
@@ -742,7 +742,7 @@ def render_privacy(*, etenders_retrieved: str = "") -> str:
 
 
 def render_registration_numbers(*, etenders_retrieved: str = "") -> str:
-    """CHG-TW-016: FAQ and methodology note. Intended policy only; the register has no registration-number field."""
+    """Registration-number explainer: FAQ and methodology note. Intended policy only; the register has no registration-number field."""
     m = f'<a href="mailto:{ROLE_EMAIL}">{ROLE_EMAIL}</a>'
     s32 = f'<a href="{COMPANIES_ACT_S32_URL}">s32(4)</a>'
     s187c = f'<a href="{COMPANIES_ACT_S187_URL}">s187(4)(c)</a>'
@@ -783,10 +783,10 @@ ROBOTS = "User-agent: *\nDisallow: /\n"
 
 SITE_BASE_URL = "https://tenderwatch.grokforum.site"
 SITE_ID = "tenderwatch"
-CADENCE_DAYS = 7  # weekly health-line cadence (CHG-TW-024)
+CADENCE_DAYS = 7  # weekly health-line cadence (weekly health-line cadence)
 METHODOLOGY_URL = SITE_BASE_URL + "/method/"
 
-# CHG-TW-033: public HTML pages listed in sitemap.xml, in site order. 404.html, changes/ and raw data
+# public HTML pages listed in sitemap.xml, in site order. 404.html, changes/ and raw data
 # files (register.csv, manifest.json, buyers_geo.json) are never listed.
 SITEMAP_PAGES = (
     "index.html",
@@ -805,7 +805,7 @@ def page_url(rel: str) -> str:
 
 
 def render_sitemap(files: Mapping[str, str], lastmod: str) -> str:
-    """CHG-TW-033: sitemap.xml (Sitemap 0.9) for the built public HTML pages. Deterministic."""
+    """Shared geography and site metadata: sitemap.xml (Sitemap 0.9) for the built public HTML pages. Deterministic."""
     if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", lastmod or ""):
         raise UnsafeBuild("sitemap lastmod needs a YYYY-MM-DD retrieval date")
     lines = ['<?xml version="1.0" encoding="UTF-8"?>',
@@ -820,7 +820,7 @@ def render_sitemap(files: Mapping[str, str], lastmod: str) -> str:
 
 
 def render_llms_txt() -> str:
-    """CHG-TW-033: llms.txt at the site root. Static text; never claims the draft is indexed."""
+    """Shared geography and site metadata: llms.txt at the site root. Static text; never claims the draft is indexed."""
     b = SITE_BASE_URL
     return (
         f"# {SITE_NAME}\n\n"
@@ -877,7 +877,7 @@ def build_site(rows: Sequence[Mapping], out_dir: Path, *, lookups: Mapping[str, 
     """Write the managed site files into out_dir and return the manifest. Deterministic."""
     model = build_rows(rows, lookups=lookups, city_meta=city_meta, etenders_retrieved=etenders_retrieved,
                        municipal_buyers=municipal_buyers)
-    # CHG-TW-033 / CHG-TW-034: shared geography join and counts-only province coverage (deterministic).
+    # Shared geography and site metadata / national eTenders reliability improvements: shared geography join and counts-only province coverage (deterministic).
     joined = geo.join_buyers(model["buyers"])
     province_coverage = geo.province_row_coverage(rows, joined)
     files = {
@@ -901,7 +901,7 @@ def build_site(rows: Sequence[Mapping], out_dir: Path, *, lookups: Mapping[str, 
         "status": "DRAFT",
         "responsible_party": RESPONSIBLE_PARTY,
         "contact": ROLE_EMAIL,
-        "rules": "CHG-TW-004 revision 7 and 8; built by CHG-TW-006",
+        "rules": "registration-number matching revision 7 and 8; built by draft register site",
         "input_sha256": input_sha256,
         "etenders_retrieved": etenders_retrieved,
         "data_refreshed_sast": H.iso_sast(H.from_retrieved(etenders_retrieved)),
@@ -911,7 +911,7 @@ def build_site(rows: Sequence[Mapping], out_dir: Path, *, lookups: Mapping[str, 
         "year_counts": model["year_counts"],
         "files": hashes,
         "content_sha256": content,
-        # CHG-TW-033: dataset-catalogue keys (RFC-WD-006 minimum), alongside the existing fields.
+        # dataset-catalogue keys (shared dataset catalogue specification minimum), alongside the existing fields.
         "site_id": SITE_ID,
         "data_as_of": (etenders_retrieved or "").strip(),
         "cadence_days": CADENCE_DAYS,

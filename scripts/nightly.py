@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CHG-TW-007: TenderWatch nightly build, gated publish and live check.
+"""Nightly build and publishing: TenderWatch nightly build, gated publish and live check.
 
     python3 scripts/nightly.py                 # scheduled run: build, gate, dry-run publish, live check, record
     python3 scripts/nightly.py --manual        # a by-hand re-run: recorded, but never counted for the streak
@@ -23,7 +23,7 @@ from tw.nightly import NIGHTLY_DIR, run_nightly  # noqa: E402
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="TenderWatch nightly (CHG-TW-007)")
+    ap = argparse.ArgumentParser(description="TenderWatch nightly (nightly build and publishing)")
     ap.add_argument("--publish", action="store_true", help="allow publishing (also needs publish_enabled in config)")
     ap.add_argument("--manual", action="store_true", help="mark this run as a manual re-run")
     ap.add_argument("--site-dir", type=Path, default=None, help="site repository checkout (default: sibling tenderwatch-site)")

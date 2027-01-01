@@ -43,7 +43,7 @@ Harden the DEV national eTenders pipeline and complete municipal geography and p
 
 ## 4. Verification
 
-- Full offline pytest suite (`tests/test_wave3_national_hardening.py` plus all existing tests; zero live network calls).
+- Full offline pytest suite (`tests/test_national_hardening.py` plus all existing tests; zero live network calls).
 - Local DEV site build (`scripts/build_site.py`) and public-file scans (PII, supplier names, draft/noindex/privacy guardrails) passing clean.
 - `full-tree public-content scan` run before requesting review by the first assessor, the second assessor, and the privacy check.
 

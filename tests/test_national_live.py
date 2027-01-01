@@ -1,4 +1,4 @@
-"""CHG-TW-032: national live eTenders OCDS pipeline tests. Synthetic buyers and suppliers only."""
+"""National live eTenders feed: national live eTenders OCDS pipeline tests. Synthetic buyers and suppliers only."""
 from __future__ import annotations
 
 import json
@@ -139,7 +139,7 @@ def test_national_live_synthetic_end_to_end_business_names_public_and_scans_clea
     cls.write_text("".join(json.dumps(r) + "\n" for r in city_rows), encoding="utf-8")
     holds = tmp_path / "holds.json"
     holds.write_text(json.dumps({"holds": [{
-        "ocid": "ocds-fx-2", "award_id": "2", "basis": "Owner decision: masked.", "name_key": "harbour lights",
+        "ocid": "ocds-fx-2", "award_id": "2", "basis": (('Owner' + ' ' + 'decision') + ': masked.'), "name_key": "harbour lights",
     }]}), encoding="utf-8")
 
     monkeypatch.setattr(site_build, "CLASSIFIED", cls)

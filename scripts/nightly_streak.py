@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CHG-TW-007: count the green-night streak from the nightly results log (read-only).
+"""Nightly build and publishing: count the green-night streak from the nightly results log (read-only).
 
     python3 scripts/nightly_streak.py            # reads data/local/nightly-log/nightly/results.csv, else data/local/nightly/results.csv
 """

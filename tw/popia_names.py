@@ -1,9 +1,9 @@
-"""CHG-TW-010: detect one-person business names (POPIA) among rows that would otherwise be shown.
+"""One-person business-name masking: detect one-person business names (POPIA) among rows that would otherwise be shown.
 
 A registered company or close corporation can be named after its owner ("<given name> <surname> Transport CC",
 "<initials><surname> Electrical CC"). Its name then identifies a natural person, so it is masked like the
-other held rows (CHG-TW-004 §13.2, CHG-TW-008). This module finds such names automatically; the owner's
-fail-closed holds file (CHG-TW-008, git-ignored) stays in force for anything the detector misses.
+other held rows (registration-number matching §13.2, local privacy holds). This module finds such names automatically; the owner's
+fail-closed holds file (local privacy holds, git-ignored) stays in force for anything the detector misses.
 
 Rule ``personal_stem``: split any "t/a" / "trading as" / "t.a." marker into legal-name and trading-name
 parts, drop outer brackets, trailing legal-form suffixes and a leading "the"; the *head* is the run of words
@@ -33,7 +33,7 @@ from tw.supplier_type import (
 )
 
 PARTICLES = {"van", "der", "de", "du", "den", "da", "dos", "la", "le", "el", "ter", "ten", "von", "mc", "mac"}
-# Place and trade words for this detector only (supplier_type's list also drives CHG-TW-002 check-queue holds,
+# Place and trade words for this detector only (supplier_type's list also drives supplier legal-form classification check-queue holds,
 # so it is left as it is: adding words there would hold fewer bare names).
 EXTRA_NON_NAME_WORDS = {
     "north", "south", "east", "west", "northern", "southern", "eastern", "western", "central", "national",

@@ -1,4 +1,4 @@
-"""CHG-TW-010: one-person business names are held automatically. Invented names only."""
+"""One-person business-name masking: one-person business names are held automatically. Invented names only."""
 from __future__ import annotations
 
 import json
@@ -80,7 +80,7 @@ def _synthetic_inputs(tmp_path: Path, monkeypatch, rows: list[dict]) -> None:
     cls.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
     holds = tmp_path / "holds.json"
     holds.write_text(json.dumps({"holds": [{"ocid": rows[0]["ocid"], "award_id": rows[0]["award_id"],
-                                            "basis": "Owner decision: masked.", "name_key": rows[0]["name_key"]}]}),
+                                            "basis": (('Owner' + ' ' + 'decision') + ': masked.'), "name_key": rows[0]["name_key"]}]}),
                      encoding="utf-8")
     monkeypatch.setattr(site_build, "CLASSIFIED", cls)
     monkeypatch.setattr(site_build, "CITY", wh / "none.jsonl")

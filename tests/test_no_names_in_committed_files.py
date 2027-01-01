@@ -1,4 +1,4 @@
-"""Reviewer A (PR #3): no committed file may carry a queued or held supplier name.
+"""The first checking role (PR #3): no committed file may carry a queued or held supplier name.
 
 The repository is to be open-sourced. Per-name lists live only in the
 git-ignored local files written by tw/classification_report.py.
@@ -80,7 +80,7 @@ def _local_queue_names() -> set[str]:
     if not CHECK_QUEUE_PATH.is_file():
         pytest.skip(
             "skipped: data/local/check_queue.csv is git-ignored and absent on a fresh clone; "
-            "run the DEV classification first (scripts/run_chg_tw_002_classify.py)"
+            "run the DEV classification first (scripts/run_supplier_classification.py)"
         )
     names: set[str] = set()
     with CHECK_QUEUE_PATH.open(encoding="utf-8") as fh:

@@ -1,5 +1,5 @@
 {
-  "rfc": "CHG-TW-001",
+  "rfc": "initial source survey",
   "env": "DEV",
   "publicfunds_pin": "de37f666c12d1d6b7a815860894af0372514ba7f",
   "etenders_ocds": {
@@ -8,8 +8,8 @@
     "publication_page": "https://data.open-contracting.org/en/publication/143",
     "learn_more": "https://data.etenders.gov.za/Home/LearnMore",
     "paths": [
-      "/workspace/publicfunds/data/raw/etenders_ocds/2026-10-19/full.jsonl.gz",
-      "/workspace/publicfunds/src/full.jsonl.gz"
+      "../publicfunds/data/raw/etenders_ocds/2026-10-19/full.jsonl.gz",
+      "../publicfunds/src/full.jsonl.gz"
     ],
     "sha256": "a2849a632148ca1eb59c0ceabeb45de16be0698a1804a485cf93417542435225",
     "size_bytes": 11676874,

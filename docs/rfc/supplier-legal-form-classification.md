@@ -39,8 +39,8 @@ Changes:
 * `tw/supplier_type.py`: token-based trailing-suffix matcher with sub-types; `classify_supplier()` giving exactly one status per supplier; `classify_awards()`; `assert_no_silent_hide()`; POPIA-hold heuristic; public-name rule now also requires `confirmed_juristic` and no hold.
 * `tw/pilot.py`: `apply_classification()` wired after matching; age fields recomputed (trust → no CIPC year used).
 * `tw/export.py`: classification fields in the public export; row count must equal input; guard against any queued or held name.
-* `tw/classification_report.py`, `scripts/run_chg_tw_002_classify.py`: DEV classification run over the initial source survey warehouse (no network) and the DEV report.
-* Tests: `tests/test_classification_chg_tw_002.py` (new); `tests/test_supplier_type.py` updated for the Trust reversal.
+* `tw/classification_report.py`, `scripts/run_supplier_classification.py`: DEV classification run over the initial source survey warehouse (no network) and the DEV report.
+* Tests: `tests/test_supplier_classification_queue.py` (new); `tests/test_supplier_type.py` updated for the Trust reversal.
 * Records: this RFC, `docs/dev/supplier-classification-report.md`, `STATUS.md`.
 * Revision 2 (§11): `tests/test_no_names_in_committed_files.py` (new); `.gitignore` (local per-name lists); `SOURCES.md` §1.3 and `data/samples/` (queued names replaced by a withheld placeholder; sample README notes it).
 
@@ -130,7 +130,7 @@ Result: see §10.
 
 ## 8. Rollback
 
-Git only. Before merge: delete the local branch; `main` is untouched. After a merge: `git revert -m 1 <merge-commit>` on a review branch, or reset a branch to `f63f5d2ef02621f9a991c4c353788f7377ab2aa7` (pre-change `main`). The earlier snapshot tag `snapshot-2026-11-17-pre-tw-pr2` (`fb5a4bcc`) stays. No live data, no PublicFunds and no public site are touched, so nothing outside git needs reverting; local DEV outputs are git-ignored and are rebuilt by `scripts/run_chg_tw_002_classify.py`.
+Git only. Before merge: delete the local branch; `main` is untouched. After a merge: `git revert -m 1 <merge-commit>` on a review branch, or reset a branch to `f63f5d2ef02621f9a991c4c353788f7377ab2aa7` (pre-change `main`). The earlier snapshot tag `snapshot-2026-11-17-pre-tw-pr2` (`fb5a4bcc`) stays. No live data, no PublicFunds and no public site are touched, so nothing outside git needs reverting; local DEV outputs are git-ignored and are rebuilt by `scripts/run_supplier_classification.py`.
 
 ## 9. Seen, not touched
 

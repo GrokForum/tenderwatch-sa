@@ -1,6 +1,6 @@
 {
   "input": {
-    "path": "/workspace/publicfunds/src/full.jsonl.gz",
+    "path": "../publicfunds/src/full.jsonl.gz",
     "size_bytes": 11676874,
     "sha256": "a2849a632148ca1eb59c0ceabeb45de16be0698a1804a485cf93417542435225",
     "publicfunds_fetched_at_sast": "2026-10-19 09:38 SAST (Africa/Johannesburg)",

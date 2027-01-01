@@ -1,4 +1,4 @@
-"""Orchestrate the CHG-TW-001 DEV pilot (local box, no PublicFunds writes; review-branch push only)."""
+"""Coordinate the initial source survey DEV pilot (local box, no PublicFunds writes; review-branch push only)."""
 from __future__ import annotations
 
 import json
@@ -8,7 +8,7 @@ from pathlib import Path
 
 from tw import dq, fetch_log
 from tw.city_register import light_fetch, load_sample_csv
-from tw.config import EXPECTED_OCDS_SHA256, PUBLICFUNDS_PIN, data_dir, load_config, ocds_input_path
+from tw.config import display_input_path, EXPECTED_OCDS_SHA256, PUBLICFUNDS_PIN, data_dir, load_config, ocds_input_path
 from tw.export import write_public_export
 from tw.match import agreeing_details, can_link
 from tw.ocds import iter_cape_town_awards, sha256_file
@@ -51,7 +51,7 @@ def attach_matches(awards: list[dict], city_rows: list[dict]) -> list[dict]:
 
 
 def apply_classification(awards: list[dict], city_rows: list[dict]) -> list[dict]:
-    """CHG-TW-002: one status per supplier, then recompute the age fields.
+    """Supplier legal-form classification: one status per supplier, then recompute the age fields.
 
     A trust is registered with the Master of the High Court, not CIPC, so a
     CIPC-derived year is not used for it (indicator stays unknown).
@@ -89,7 +89,7 @@ def run(report_path: Path | None = None) -> dict:
         city_rows = load_sample_csv()
         city_source = "in_repo_october_2026_sample" + ("; live fetch had no parsed rows" if not city_fetch.get("errors") else "; live fetch failed or was skipped")
         fallbacks.append("City register: in-repo October 2026 sample used (" + city_source.split("; ", 1)[-1] + ")")
-    # CHG-TW-009: every request and every fetch error goes into the run record and the data-quality report.
+    # every request and every fetch error goes into the run record and the data-quality report.
     fetch = dq.fetch_section(city_fetch.get("fetch_log"))
     assert_clean(city_rows, context="warehouse.city_register")
 
@@ -115,12 +115,12 @@ def run(report_path: Path | None = None) -> dict:
     n_juristic_public = sum(1 for r in public if r.get("supplier_type") == "juristic" and r.get("supplier_name"))
 
     report = {
-        "rfc": "CHG-TW-001",
+        "rfc": "initial source survey",
         "env": "DEV",
         "run_at": started,
         "finished_at": _now(),
         "publicfunds_pin": PUBLICFUNDS_PIN,
-        "ocds_path": str(ocds_path),
+        "ocds_path": display_input_path(ocds_path),
         "ocds_sha256": digest,
         "awards_loaded": n_awards,
         "unique_ocids": len({a.get("ocid") for a in awards}),
@@ -155,7 +155,7 @@ def run(report_path: Path | None = None) -> dict:
     _write_report(report_path or REPORT_PATH_DEFAULT, report)
     (warehouse / "run-summary.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     dq.write_report(warehouse / "dq-report.json",
-                    dq.build_report(rfc="CHG-TW-009", run_at=started, fetch=fetch, fallbacks=fallbacks))
+                    dq.build_report(rfc="fetch-error recording", run_at=started, fetch=fetch, fallbacks=fallbacks))
     return report
 
 
@@ -165,7 +165,7 @@ def _write_report(path: Path, report: dict) -> None:
     ind = report["indicator_counts"]
     band = report["age_band_counts"]
     fetch = report["city_fetch"]
-    body = f"""# CHG-TW-001 DEV run report
+    body = f"""# Initial source survey DEV run report
 
 Environment: **DEV** (local box only). No Pages, no TEST/PROD, no PublicFunds edits; review-branch push only.
 
@@ -205,7 +205,7 @@ Match breakdown (agreeing details): {report['matches'].get('by_details')}. Links
 
 Light fetch log: fetched={len(fetch.get('fetched') or [])} URLs; skipped={[fetch_log.scrub_text(x) for x in (fetch.get('skipped') or [])]}; errors={[fetch_log.scrub_text(x) for x in (fetch.get('errors') or [])]}; parsed_rows={fetch.get('parsed_rows')}.
 
-Fetch errors by kind (CHG-TW-009): {report.get('fetch_errors', {}).get('errors_by_kind') or 'none'}; hosts with TLS errors: {report.get('fetch_errors', {}).get('tls_error_hosts') or 'none'}; fallbacks: {report.get('fallbacks') or 'none'}.
+Fetch errors by kind (fetch-error recording): {report.get('fetch_errors', {}).get('errors_by_kind') or 'none'}; hosts with TLS errors: {report.get('fetch_errors', {}).get('tls_error_hosts') or 'none'}; fallbacks: {report.get('fallbacks') or 'none'}.
 
 All award rows are fact-labelled **Confirmed** as published by the source. Registration year and the young-supplier indicator are **Unknown** unless a sourced CIPC number in a free public document supplied a year (labelled Confirmed, with a link). `Right of reply: pending` is stored on every row. Nothing was sent or published.
 

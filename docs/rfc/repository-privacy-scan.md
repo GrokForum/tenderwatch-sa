@@ -27,7 +27,7 @@ Findings below give counts, paths and refs only.
 |---|---|---|---|
 | T1 | 4 distinct real supplier names (all are rows the register shows by name, or vendor lines in the City's published PDFs); 2 more kit hits are fragments that also match invented test names | `data/samples/city-of-cape-town/…csv`, `data/samples/etenders-ocds/…json`, `SOURCES.md`, `tests/test_match.py`, `tests/test_samples_and_city.py` | Breaks the rule "never commit supplier names" for an open-source repository; not a private person. |
 | T2 | No queued, withheld or held name, and no held record id | — | Clean. |
-| T3 | Absolute box paths in 8 files | `config/chg-tw-001-dev.json`, `SOURCES.md`, `data/samples/etenders-ocds/…json`, `docs/dev/initial-source-survey-run-report.md`, `docs/rfc/initial-source-survey.md`, `scripts/count_identifiers.out.json`, `scripts/count_identifiers.py`, `tests/test_site_build.py` (the last as a scan test value) | Infrastructure detail; remove before publishing. |
+| T3 | Absolute box paths in 8 files | `config/initial-dev.json`, `SOURCES.md`, `data/samples/etenders-ocds/…json`, `docs/dev/initial-source-survey-run-report.md`, `docs/rfc/initial-source-survey.md`, `scripts/count_identifiers.out.json`, `scripts/count_identifiers.py`, `tests/test_site_build.py` (the last as a scan test value) | Infrastructure detail; remove before publishing. |
 | T4 | Email addresses: only the allowlisted role addresses, a `github.com` SSH remote form, and reserved example domains in tests | `docs/rfc/nightly-build-and-publishing.md`, `tw/nightly.py`, tests | Clean. |
 | T5 | 13-digit (ID-shaped) runs: commit-hash fragments in `STATUS.md` and RFCs, and deliberate synthetic values in tests; phone shapes only in tests | — | Clean (no real ID or phone number). |
 | T6 | No agent name from the kit's list in the tree; the kit flags product names in the "Author" line of draft register site, nightly build and publishing and local privacy holds (6 lines) | `docs/rfc/draft-register-site.md` … `-008.md` | Docs hygiene; neutral descriptions in a fresh repository. |
@@ -54,7 +54,7 @@ Repository users cannot delete `refs/pull/*`; only GitHub Support can remove the
 1. Do not change this repository's visibility. ~~It stays private (a recorded decision on deleting it later, as in the owner's repo plan).~~ **Overtaken** (the owner made this repository public himself).
 2. Open-source through the agreed **fresh repository** with **one clean root commit** under `TenderWatch publisher <noreply@tenderwatch.grokforum.site>`, built from a clean export of `main` after the open changes merge, with:
    * `data/samples/` replaced by invented fixtures, and the tests that use real names (T1) moved to invented names;
-   * `scripts/*.out.json` removed and box paths taken out of `config/chg-tw-001-dev.json`, `SOURCES.md`, the run report and initial source survey record (input paths move to a git-ignored local config);
+   * `scripts/*.out.json` removed and box paths taken out of `config/initial-dev.json`, `SOURCES.md`, the run report and initial source survey record (input paths move to a git-ignored local config);
    * neutral descriptions in every RFC header (T6); no `data/local/`, no holds file, no names file, no old history, no PR records;
    * the full test suite, the public-file scans and the public-content scanner (names file of all DEV supplier names, `--scan-tree`) clean on the seed tree, reviewed by both independent checks on the exact head, then the explicit authorisation to push.
    **Dropped.**

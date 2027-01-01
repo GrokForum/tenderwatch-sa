@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CHG-TW-012: data-quality gate. Builds the site into a scratch directory and checks it. Publishes nothing.
+"""Continuous integration checks: data-quality gate. Builds the site into a scratch directory and checks it. Publishes nothing.
 
     python3 scripts/dq_gate.py --fixtures --out DIR   # CI: committed synthetic fixtures only (no real data, no secrets)
     python3 scripts/dq_gate.py                        # on the box: the real DEV build; adds the gate to dq-report.json

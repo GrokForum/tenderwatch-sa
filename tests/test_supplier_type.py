@@ -109,10 +109,10 @@ def test_public_supplier_name_withholds_unknown() -> None:
 
 
 def test_trust_is_juristic_but_held_and_bare_words_are_not_juristic() -> None:
-    """CHG-TW-002 (owner decision): Trust is a legal form, reversing CHG-TW-001.
+    """Supplier legal-form classification (recorded decision): Trust is a legal form, reversing initial source survey.
     A family-style trust name is queued and withheld (POPIA hold) until checked.
     limited/inc/rf still only count as a trailing suffix."""
-    # Reviewer A (PR #3): a family-style trust is not auto-confirmed as juristic.
+    # the first assessor (PR #3): a family-style trust is not auto-confirmed as juristic.
     assert classify_supplier_type("Mira Testburg Family Trust") == "unknown"
     assert classify_supplier_type("Example Bursary Trust") == "juristic"
     assert public_supplier_name("Mira Testburg Family Trust") is None

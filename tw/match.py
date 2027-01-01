@@ -1,4 +1,4 @@
-"""Two-detail supplier match rule (CHG-TW-001 §5). Under-matching is acceptable; over-matching is not."""
+"""Two-detail supplier match rule (initial source survey §5). Under-matching is acceptable; over-matching is not."""
 from __future__ import annotations
 
 from typing import Iterable, Mapping

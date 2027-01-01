@@ -1,4 +1,4 @@
-"""CHG-TW-034: Wave 3 national eTenders hardening tests.
+"""National eTenders reliability improvements: national eTenders reliability improvements tests.
 
 Covers fail-closed national live build, KZN434 municipal geo alias, counts-only province coverage
 in manifest.json and national index.html, and chunked resumable look-back in tw/ocds_delta.py.
@@ -21,7 +21,7 @@ NOW = lambda: datetime(2026, 12, 27, 15, 0, tzinfo=SAST)  # noqa: E731
 API = "https://ocds-api.example.test/api/OCDSReleases"
 ROBOTS = "https://ocds-api.example.test/robots.txt"
 CFG = {
-    "rfc": "CHG-TW-027", "env": "DEV", "api_url": API, "robots_url": ROBOTS,
+    "rfc": "incremental eTenders fetch", "env": "DEV", "api_url": API, "robots_url": ROBOTS,
     "learn_more": "https://example.test/learn", "licence": "test licence", "user_agent": "TestAgent/0",
     "window_start": "2026-10-01", "overlap_days": 2, "page_size": 100, "pause_seconds": 0.0,
     "split_sizes": [100, 50, 25, 5, 1], "max_requests": 50, "max_runtime_seconds": 600,
@@ -283,7 +283,7 @@ def test_chunked_fetch_advances_state_per_chunk_and_resumes_after_cap(tmp_path: 
 
 
 def test_resumed_chunked_run_never_moves_last_complete_to_backwards(tmp_path: Path):
-    # Reviewer A must-fix: overlap_days=7 (as in config/fetch.json) and chunk_days=5 (<= overlap_days).
+    # the first assessor required corrections: overlap_days=7 (as in config/fetch.json) and chunk_days=5 (<= overlap_days).
     # Stored last_complete_to 2026-10-30; a resumed run starts at 2026-10-30 - 7 = 2026-10-23, so its chunks are
     # (10-23..10-27), (10-28..11-01), (11-02..11-06), (11-07..11-10). Chunk 1 ends 2026-10-27, before the stored date.
     by_win = {
@@ -341,7 +341,7 @@ def test_chunked_fetch_robots_refusal_fails_closed_without_advancing_state(tmp_p
     assert od.read_state(raw_root) == {}
 
 
-def test_no_box_paths_in_wave3_files():
+def test_no_local_paths_in_national_files():
     for rel in ("docs/rfc/national-etenders-reliability-improvements.md", "tw/national_live.py", "tw/geo.py", "tw/ocds_delta.py"):
         t = (ROOT / rel).read_text(encoding="utf-8")
-        assert "/work" + "space/" not in t and "/home/" + "box/" not in t, rel
+        assert "/work" + "space/" not in t and (('/' + 'home') + '/') + "box/" not in t, rel

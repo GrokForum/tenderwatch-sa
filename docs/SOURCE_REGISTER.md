@@ -95,7 +95,7 @@ Initial two-metro coverage national rows (eThekwini and Mangaung from this feed)
 
 ### 4.4 Ingest posture
 
-Keep using the pinned publication-143 file already recorded in `config/chg-tw-001-dev.json` and `config/national.json`. Do not start a second eTenders ingest in this repository. Official monthly files and the API may be wired later, under their own RFC, as a refresh or delta path, with the same pin, hash and licence discipline. The API is not reliable enough to be the primary source.
+Keep using the pinned publication-143 file already recorded in `config/initial-dev.json` and `config/national.json`. Do not start a second eTenders ingest in this repository. Official monthly files and the API may be wired later, under their own RFC, as a refresh or delta path, with the same pin, hash and licence discipline. The API is not reliable enough to be the primary source.
 
 ## 5. Provincial and metro portals
 

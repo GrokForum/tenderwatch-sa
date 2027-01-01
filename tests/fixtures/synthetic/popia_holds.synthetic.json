@@ -1,5 +1,5 @@
 {
-  "note": "SYNTHETIC test data for CI (CHG-TW-012); invented records only, never the real holds file",
+  "note": "SYNTHETIC test data for CI (continuous integration checks); invented records only, never the real holds file",
   "holds": [
     {
       "ocid": "ocds-synth-7",

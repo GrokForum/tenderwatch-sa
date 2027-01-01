@@ -1,6 +1,6 @@
-"""Classify award supplier names (CHG-TW-001, revised by CHG-TW-002).
+"""Classify award supplier names (initial source survey, revised by supplier legal-form classification).
 
-CHG-TW-002 (owner decision relayed by the project lead): no supplier is
+Supplier legal-form classification (recorded decision received through an intermediary): no supplier is
 silently hidden. Every supplier gets exactly one status:
 
 * ``confirmed_juristic`` -- the legal name carries a legal-form suffix
@@ -13,7 +13,7 @@ Suffixes are matched on whole *trailing tokens* after normalisation (case,
 punctuation, spacing), never as a substring inside a word: "Mccarthy" is not
 "CC", "Trustee" is not "Trust", "Jinc" is not "Inc".
 
-"Trust" is a legal form (owner decision, reversing the CHG-TW-001 rule that a
+"Trust" is a legal form (recorded decision, reversing the initial source survey rule that a
 trust was unknown). A trust is registered with the Master of the High Court,
 not CIPC, so its CIPC age indicator stays Unknown unless a sourced year exists.
 
@@ -116,11 +116,11 @@ _BUSINESS_WORDS = {
     "technologies", "technology", "telecoms", "tools", "trade", "traders", "trading", "training",
     "transport", "travel", "trucks", "university", "valves", "water", "waste", "wholesalers", "works",
     "world", "and", "the", "of", "sa", "za",
-    # generic trade vocabulary (added in CHG-TW-002 DEV review; not names)
+    # generic trade vocabulary (added in supplier legal-form classification DEV review; not names)
     "auctioneers", "consultancy", "corp", "creations", "driving", "evaluation", "geomatics", "ironmongery",
     "jointing", "konstruksie", "manufacturers", "meters", "mobile", "rentals", "reticulation", "roadmarking",
     "roadworthy", "school", "stations", "structures", "suppliers", "telecom", "integrity", "premier",
-    # purpose words that mark a non-family trust (CHG-TW-002 review fix)
+    # purpose words that mark a non-family trust (supplier legal-form classification review fix)
     "aids", "arts", "benevolent", "bursary", "charitable", "children", "church", "community", "conservation",
     "education", "educational", "employee", "employees", "empowerment", "heritage", "hiv", "housing",
     "investment", "land", "mission", "municipal", "music", "relief", "rural", "share", "staff", "welfare",
@@ -159,7 +159,7 @@ def strip_outer_brackets(name: str | None) -> str:
     """Remove brackets or parentheses that wrap the *whole* name, and whitespace.
 
     "(X Y Testname and Associates)" and "[A B Fakename & Sons]" are matched
-    the same as without the wrapper (reviewer A, PR #4). Brackets that do not
+    the same as without the wrapper (the first assessor, PR #4). Brackets that do not
     enclose the whole string, as in "(Pty) Ltd", are kept.
     """
     s = (name or "").strip()
@@ -352,7 +352,7 @@ def classify_supplier(
     ``city_tender_only_names``: City names on the same tender/buyer whose name
     does not agree (multi-vendor tenders or a different spelling).
     ``city_tight_names``: the subset of ``city_names`` whose link also shares a
-    tender reference. Per CHG-TW-001 section 19, a name-and-buyer-only link is
+    tender reference. Per initial source survey section 19, a name-and-buyer-only link is
     not a tight match, so a legal form taken from it is labelled Reported,
     not Confirmed, until a tight link or the two-person check confirms it.
     """
@@ -379,7 +379,7 @@ def classify_supplier(
         else:
             link, label = "name_and_buyer_only", "Reported"
         if form.sub_type == "trust" and trust_stem_is_personal(legal_name):
-            # Owner rule + reviewer A (PR #3): a personal-style trust is not auto-confirmed.
+            # Owner rule + the first assessor (PR #3): a personal-style trust is not auto-confirmed.
             c = queued("trust_personal_name", f"trust_from_{source}")
             c.popia_hold = True
             c.supplier_type = "unknown"
@@ -411,7 +411,7 @@ def classify_supplier(
     if personal and not (city_with or ocds_form):
         return queued("looks_like_personal_name")
 
-    # Two or more entities in one name: never auto-confirm (reviewer A, PR #3).
+    # Two or more entities in one name: never auto-confirm (the first assessor, PR #3).
     if any(is_multi_entity(n) for n in all_names):
         return queued("ambiguous_suffix", "multiple_legal_entities")
 
@@ -544,7 +544,7 @@ def classify_awards(awards: list[dict], city_rows: Sequence[Mapping]) -> list[di
             award.get("supplier_name"), same_name, city_tender_only_names=tender_only, city_tight_names=tight
         )
         award.update(c.as_fields())
-        # Internal only (warehouse / local check file); never a public field.
+        # Not published (warehouse / local check file); never a public field.
         award["city_names_linked"] = ";".join(sorted({n.strip() for n in same_name if n.strip()})) or None
     assert_no_silent_hide(awards, len(awards))
     return awards

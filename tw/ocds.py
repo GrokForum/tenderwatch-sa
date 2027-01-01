@@ -108,7 +108,7 @@ def award_rows_from_release(
 ) -> list[dict]:
     """One compiled release → award-supplier rows, contacts already dropped.
 
-    ``buyer_filter`` (CHG-TW-011) picks the buyers; the default is the City of Cape Town only.
+    ``buyer_filter`` (additional buyers) picks the buyers; the default is the City of Cape Town only.
     """
     rel = strip_forbidden(rel)
     buyer = rel.get("buyer") or {}
@@ -235,7 +235,7 @@ def iter_awards(
     buyer_filter,
     expected_sha256: str = EXPECTED_OCDS_SHA256,
 ) -> Iterator[dict]:
-    """CHG-TW-011: award-supplier rows for any set of buyers from the pinned file (same row shape as above)."""
+    """Additional buyers: award-supplier rows for any set of buyers from the pinned file (same row shape as above)."""
     digest = sha256_file(path)
     if digest != expected_sha256:
         raise ValueError(f"etenders_ocds sha256 mismatch: got {digest}, expected {expected_sha256}")

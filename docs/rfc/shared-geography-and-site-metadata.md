@@ -50,7 +50,7 @@ Adopt the four shared groundwork pieces on TenderWatch SA while indexing stays o
 
 ## 5. Test plan
 
-- `tests/test_wave2_groundwork.py`: lock pin and checksum; tampered, missing or wrongly pinned reference fails closed; alias codes must exist; municipal, non-municipal and unmatched joins; province normalisation and unknown province; sitemap inclusions and exclusions; llms.txt lines and links; manifest keys and file hashes; guardrails; phone scan and digests.
+- `tests/test_shared_groundwork.py`: lock pin and checksum; tampered, missing or wrongly pinned reference fails closed; alias codes must exist; municipal, non-municipal and unmatched joins; province normalisation and unknown province; sitemap inclusions and exclusions; llms.txt lines and links; manifest keys and file hashes; guardrails; phone scan and digests.
 - Full suite in the worktree and in a clean `git archive` export.
 - Local Cape Town and national live (`--skip-fetch`) builds with all public scans clean.
 - `gitleaks`, `public-content scanner` against `origin/main` and `--scan-tree`, and a privacy (POPIA) check of the diff.

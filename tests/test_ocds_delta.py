@@ -1,4 +1,4 @@
-"""CHG-TW-027: the eTenders OCDS delta fetch. Every network call is mocked; names and numbers are invented."""
+"""Incremental eTenders fetch: the eTenders OCDS delta fetch. Every network call is mocked; names and numbers are invented."""
 from __future__ import annotations
 
 import json
@@ -12,7 +12,7 @@ from tw import nightly, ocds_delta as od
 API = "https://ocds-api.example.test/api/OCDSReleases"
 ROBOTS = "https://ocds-api.example.test/robots.txt"
 CFG = {
-    "rfc": "CHG-TW-027", "env": "DEV", "api_url": API, "robots_url": ROBOTS,
+    "rfc": "incremental eTenders fetch", "env": "DEV", "api_url": API, "robots_url": ROBOTS,
     "learn_more": "https://example.test/learn", "licence": "test licence", "user_agent": "TestAgent/0",
     "window_start": "2026-09-20", "overlap_days": 7, "page_size": 100, "pause_seconds": 1.5,
     "split_sizes": [100, 50, 25, 5, 1], "max_requests": 500, "max_runtime_seconds": 600, "max_consecutive_failures": 150,
@@ -308,7 +308,7 @@ def test_fetch_date_is_never_wired_into_the_retrieval_stamp(tmp_path: Path, monk
     assert seen == [{}, {}, {}]
 
 
-# --- reviewer follow-up: skipped notices are not complete; redirects and the host check --------------------
+# --- independent check follow-up: skipped notices are not complete; redirects and the host check --------------------
 
 def test_a_window_with_skipped_notices_does_not_advance_the_state(tmp_path: Path):
     s = od.run_fetch(cfg=CFG, today=date(2026, 12, 9), raw_root=tmp_path / "raw", rows_path=tmp_path / "w" / "r.jsonl",
@@ -379,7 +379,7 @@ def test_committed_fetch_config_hosts_agree():
     assert urlsplit(cfg["robots_url"]).hostname == urlsplit(cfg["api_url"]).hostname
 
 
-# --- critic follow-up -------------------------------------------------------------------------------------------
+# --- additional checks -------------------------------------------------------------------------------------------
 
 class ShortWithNext(FakeApi):
     """Page 1 comes back short but still carries links.next; later pages serve the rest."""
@@ -531,7 +531,7 @@ def test_amber_night_record_shows_the_gap_date(tmp_path: Path):
 
 
 def test_amber_exits_1_from_the_nightly_script(monkeypatch, capsys):
-    """Pins the current behaviour: anything that is not PASS, AMBER included, exits 1. Changing it is the owner's decision."""
+    """Pins the current behaviour: anything that is not PASS, AMBER included, exits 1. Changing it is a recorded decision."""
     import scripts.nightly as cli
     monkeypatch.setattr(cli, "run_nightly", lambda **kw: {
         "result": "AMBER", "date_sast": "2026-12-09", "trigger": "manual", "branch": "x", "repo_head": "0" * 40,
@@ -540,10 +540,10 @@ def test_amber_exits_1_from_the_nightly_script(monkeypatch, capsys):
     assert cli.main(["--manual"]) == 1
 
 
-# --- last reviewer follow-up ------------------------------------------------------------------------------------
+# --- last independent check follow-up ------------------------------------------------------------------------------------
 
 class LastFullPageHasNoNext(FakeApi):
-    """links.next is present while more notices follow, and absent on the page that ends exactly on a full page."""
+    """Links.next is present while more notices follow, and absent on the page that ends exactly on a full page."""
 
     def __call__(self, url: str):
         status, body = super().__call__(url)

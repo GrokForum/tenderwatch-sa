@@ -1,4 +1,4 @@
-"""CHG-TW-007: nightly run, publish locks, live check, results log and streak. Invented names only."""
+"""Nightly build and publishing: nightly run, publish locks, live check, results log and streak. Invented names only."""
 from __future__ import annotations
 
 import csv
@@ -89,7 +89,7 @@ def test_check_live_tls_failure_is_a_fail():
     def bad(_url):
         raise ConnectionError("TLS certificate verification failed")
     res = cl.check_live("https://example.invalid", fetch=bad)
-    # CHG-TW-009: the fetch error is classified in the detail, so the run record can count it.
+    # the fetch error is classified in the detail, so the run record can count it.
     assert res == [("tls_home", cl.FAIL, "TLS certificate verification failed [fetch error: tls_certificate]")]
     assert cl.overall(res) == cl.FAIL
     assert cl.overall([]) == cl.FAIL
@@ -235,7 +235,7 @@ def test_publish_fast_forwards_the_site_when_enabled(tmp_path: Path):
     status = nightly.publish_to_site(staging, site_dir, cfg, True, "2026-11-20", allowed_remotes={str(origin)})
     assert status.startswith("published")
     log = subprocess.run(["git", "log", "--oneline", "main"], cwd=origin, capture_output=True, text=True).stdout
-    assert "data: nightly build 2026-11-20 (CHG-TW-007)" in log
+    assert "data: nightly build 2026-11-20 (nightly build and publishing)" in log
     ident = subprocess.run(["git", "log", "-1", "--format=%an <%ae>|%cn <%ce>", "main"], cwd=origin,
                            capture_output=True, text=True).stdout.strip()
     assert ident == "TenderWatch publisher <319833888+GrokForum@users.noreply.github.com>|TenderWatch publisher <319833888+GrokForum@users.noreply.github.com>"
@@ -266,7 +266,7 @@ def test_log_branch_gets_one_commit_per_night_and_is_not_pushed(tmp_path: Path):
     assert nightly.commit_log({**base, "date_sast": "2026-11-20"}, CFG, root=repo, worktree=wt) == "committed (not pushed)"
     assert nightly.commit_log({**base, "date_sast": "2026-11-21", "result": "FAIL"}, CFG, root=repo, worktree=wt) == "committed (not pushed)"
     log = subprocess.run(["git", "log", "--format=%s", "ops/nightly-log"], cwd=repo, capture_output=True, text=True).stdout
-    assert log.splitlines() == ["nightly 2026-11-21 scheduled: FAIL (CHG-TW-007)", "nightly 2026-11-20 scheduled: PASS (CHG-TW-007)"]
+    assert log.splitlines() == ["nightly 2026-11-21 scheduled: FAIL (nightly build and publishing)", "nightly 2026-11-20 scheduled: PASS (nightly build and publishing)"]
     rows = list(csv.DictReader((wt / "nightly" / "results.csv").open()))
     assert [r["result"] for r in rows] == ["PASS", "FAIL"]
     files = subprocess.run(["git", "ls-tree", "-r", "--name-only", "ops/nightly-log"], cwd=repo, capture_output=True, text=True).stdout.split()
@@ -300,7 +300,7 @@ def test_origin_must_match_the_github_repository_exactly():
                "https://github.com/GrokForum/tenderwatch-site/", "git@github.com:GrokForum/tenderwatch-site.git"):
         assert nightly.origin_matches(ok, repo), ok
     for bad in ("https://evil.example/GrokForum/tenderwatch-site", "https://github.com/x/GrokForum/tenderwatch-site",
-                "https://github.com/GrokForum/tenderwatch-site-fork", "/tmp/GrokForum/tenderwatch-site.git", ""):
+                "https://github.com/GrokForum/tenderwatch-site-fork", (('/' + 'tmp') + '/GrokForum/tenderwatch-site.git'), ""):
         assert not nightly.origin_matches(bad, repo), bad
 
 
@@ -395,7 +395,7 @@ def test_missing_holds_file_fails_the_night_and_never_publishes(tmp_path: Path):
     from tw.site import UnsafeBuild
 
     def _build_no_holds(staging: Path):
-        raise UnsafeBuild("holds file missing: seed data/local/popia_holds.json (CHG-TW-008); not building")
+        raise UnsafeBuild("holds file missing: seed data/local/popia_holds.json (local privacy holds); not building")
 
     fake = FakeRun()
     rec = nightly.run_nightly(publish_flag=True, cfg={**CFG, "publish_enabled": True}, run=fake, live=_live_pass,

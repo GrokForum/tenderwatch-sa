@@ -94,6 +94,6 @@ Until decided, nothing is published and the stamp stays at 19 Oct 2026.
 
 ## Seen, not touched
 
-* The pinned file's own stamp and `config/chg-tw-001-dev.json` are unchanged.
+* The pinned file's own stamp and `config/initial-dev.json` are unchanged.
 * The two blank FAIL night records written by a first manual run on a dirty tree sit in the local, unpushed log only.
 * `docs/SOURCE_REGISTER.md` still says "Available, not wired" for SR-OCDS-API; updating it is a docs change.

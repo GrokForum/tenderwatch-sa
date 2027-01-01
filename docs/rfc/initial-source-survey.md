@@ -6,8 +6,8 @@
 **Author:** the author, from the parked idea note and the 17 Nov 2026 source survey.
 **change-control board independent checks:** the first assessor, the project lead (expert / charter), and the second assessor (shadow / drift). Sign-off must be by someone other than the author. The explicit authorisation is required before any implementation is merged to `main`, before any push, and before anything is published or sent.
 **Pre-change SHA:** `b812102eb8d5eea0c6a486e8a332a1bf62e08d76` (`main`, initial commit). Work lives on branch initial source survey branch.
-**Related:** `SOURCES.md` (evidence), `IDEA-tenderwatch.md` (parked idea, 16 Nov 2026), PublicFunds `../publicfunds`.
-**Decision 17 Nov 2026 (as reported):** TenderWatch goes ahead as a PublicFunds extension, kept on its own separate track. That decision is recorded in §16. It is not an authorisation to implement, merge, push or publish.
+**Related:** `SOURCES.md` (evidence), `IDEA-tenderwatch.md` (parked idea, 16 Nov 2026), the upstream data project at `../publicfunds`.
+**Decision 17 Nov 2026:** this register goes ahead as an extension of the PublicFunds data project, kept on its own separate track. That decision is recorded in §16. It is not an authorisation to implement, merge, push or publish.
 **Model:** PoliticianWatch SA planning packet and PublicFunds SA change discipline.
 
 This change record describes proposed DEV work. The branch holds the survey, the RFC, sanitized samples, a supplier-type classifier with tests, and the identifier-count script. It does not yet ingest a warehouse or publish a site.
@@ -27,7 +27,7 @@ The 17 Nov 2026 survey does **not** support that hypothesis for structured award
 
 What *is* feasible, without any login, is a **neutral, sourced awards register** for one buyer, reused from PublicFunds' existing eTenders ingest as a read-only upstream. The registration-year signal should still be specified, tested with fixtures, and shown as **Unknown** by default until a free public document supplies a CIPC year, or publishers start emitting CIPC numbers.
 
-**Decision 17 Nov 2026 (as reported):** TenderWatch goes ahead as a PublicFunds extension, kept on its own **separate track**. In practice that means:
+**Decision 17 Nov 2026:** this register goes ahead as an extension of the PublicFunds data project, kept on its own **separate track**. In practice that means:
 
 - a **separate repo** (`GrokForum/tenderwatch-sa`) and a **separate change track** (`the TenderWatch change records`, not PublicFunds' `PublicFunds change records` numbers);
 - **reuse** of PublicFunds' `etenders_ocds` ingest as a **read-only upstream or pinned dependency** (a pinned PublicFunds commit or tag, or its warehouse / raw OCDS outputs / connector, consumed without editing that repo);
@@ -350,7 +350,7 @@ This default is put to the owner as question 7 in §16.
 
 ### Decisions already taken
 
-**Decision 17 Nov 2026 (as reported):** TenderWatch goes ahead as a PublicFunds extension, kept on its own separate track.
+**Decision 17 Nov 2026:** this register goes ahead as an extension of the PublicFunds data project, kept on its own separate track.
 
 1. **Proceed or park? — Resolved.** The project proceeds. It is not parked pending a registration-year source. Supplier age will be Unknown by default, as the survey measured.
 2. **New bot vs PublicFunds extension? — Resolved.** TenderWatch is a PublicFunds extension on a **separate track**: its own repo (`GrokForum/tenderwatch-sa`), its own change series (`the TenderWatch change records`), reuse of PublicFunds' `etenders_ocds` ingest as a **read-only upstream or pinned dependency**, **no changes to PublicFunds** without a PublicFunds RFC, and a **separate public site** (`GrokForum/tenderwatch-site`).

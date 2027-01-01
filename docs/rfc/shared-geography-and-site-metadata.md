@@ -6,7 +6,7 @@
 | Environment | DEV (local build only; publishes nothing, pushes nothing to the public site repo) |
 | Branch | shared geography and site metadata branch |
 | Pre-change base SHA (`origin/main`) | `a5cc912249de1e2563447e26f07fca344bc22308` |
-| Basis | Explicit authorisation `` (15 Dec 2026 roadmap, shared groundwork) and the owner's authorisation for all seven items (20 Dec 2026); shared groundwork plan (19 Dec 2026) and brief (20 Dec 2026); `watch-directory` tag `geo-v1.0.0` at commit `5174759ec5e18638d671f523521a4ebffddc5503`. |
+| Basis | Explicit authorisation (15 Dec 2026 roadmap, shared groundwork) and the owner's authorisation for all seven items (20 Dec 2026); shared groundwork plan (19 Dec 2026) and brief (20 Dec 2026); `watch-directory` tag `geo-v1.0.0` at commit `5174759ec5e18638d671f523521a4ebffddc5503`. |
 | Status | DEV implementation ready for review (draft PR; no merge or PROD publish without the owner's explicit authorisation on the exact head) |
 | Rollback | `git revert` of the merge/squash commit on `main`; git is the rollback. |
 

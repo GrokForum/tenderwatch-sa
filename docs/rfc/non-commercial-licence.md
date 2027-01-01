@@ -6,7 +6,7 @@
 **Pre-change SHA (rollback base):** `81dcc913e6acebdadfa7258ef4eb292b4f6a84ea` (`origin/main` when this RFC started, 3 Dec 2026, Africa/Johannesburg).
 **Date:** 3 Dec 2026 (Africa/Johannesburg)
 **Repo:** https://github.com/GrokForum/tenderwatch-sa (PUBLIC, generator). Live host (unchanged by this RFC): https://tenderwatch.grokforum.site/
-**Owner ask:** ("Do A through E"), carrying the owner's licence intent of 29 and 30 Nov 2026 (restated below).
+**Owner ask:** "Do A through E", carrying the owner's licence intent of 29 and 30 Nov 2026 (restated below).
 
 **Why non-commercial licence:** initial source survey branch to `corrections notice` are on `main` with no gaps; `data-source expansion` is claimed by the data-source expansion RFC, so `non-commercial licence` is the next free id and no remote branch or open pull request uses it.
 

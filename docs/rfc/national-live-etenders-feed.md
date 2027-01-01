@@ -6,7 +6,7 @@
 | Environment | DEV (staging only; publishes nothing, pushes nothing to the public site repo) |
 | Branch | national live eTenders feed branch |
 | Pre-change base SHA (`origin/main`) | `fc8a4c08b0bc03de3c73948644547adbe710114a` |
-| Basis | Explicit authorisation (``, 19 Dec 2026) on the 15 Dec 2026 watcher roadmap item: restart TenderWatch and take it national using the live eTenders feed; ten shared watch-site privacy rules (``, 15 Dec 2026, shared privacy rules); business and trading names stay public (16 Dec 2026 settlement). |
+| Basis | Explicit authorisation (19 Dec 2026) on the 15 Dec 2026 watcher roadmap item: restart TenderWatch and take it national using the live eTenders feed; ten shared watch-site privacy rules (15 Dec 2026, shared privacy rules); business and trading names stay public (16 Dec 2026 settlement). |
 | Status | DEV implementation ready for review (draft PR; no merge or PROD publish without the owner's explicit authorisation on the exact head) |
 | Rollback | `git revert` of the merge/squash commit on `main`; git is the rollback. |
 

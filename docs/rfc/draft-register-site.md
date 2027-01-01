@@ -9,7 +9,7 @@
 | Rollback reference | Private repo (historical: the repo has since been made public): `05a0a9577bb16de13669997f7ee7a8248e194a30`. Public site repo: `f4b7d987a4e802cd5e27487203365300cb8903e7` (the "coming soon" placeholder). |
 | Author | the author |
 | Independent checks | the project lead and the second assessor |
-| Basis | Initial assessment audit of 19 Nov 2026 (findings B3, H2, M4, L2; TenderWatch rows 2, 3 and 4), received through an intermediary under the owner's rule that all four test sites must be rock-solid. Publication rules: registration-number matching revisions 7 and 8 (§13.2, §13.3, §13.5, §13.6, §13.7, §13.8), merged to `main`. Privacy page pattern: PublicFunds PublicFunds privacy-page change. |
+| Basis | Initial assessment audit of 19 Nov 2026 (findings B3, H2, M4, L2; register rows 2, 3 and 4), under the owner's rule that all four test sites must be rock-solid. Publication rules: registration-number matching revisions 7 and 8 (§13.2, §13.3, §13.5, §13.6, §13.7, §13.8), merged to `main`. Privacy page pattern: PublicFunds privacy-page change. |
 | Status | Squash-merged to `main` as [PR #10](https://github.com/GrokForum/tenderwatch-sa/pull/10) at `df7c55d2e013a2748f43356c5afad96adc9b62e4` (19 Nov 2026). The site was not deployed under this record; a later explicit authorisation published the site files (see local privacy holds). |
 
 ## 1. Goal

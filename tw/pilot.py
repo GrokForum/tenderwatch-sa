@@ -18,7 +18,7 @@ from tw.age import classify_age
 from tw.warehouse import write_checked_jsonl
 
 SAST = timezone(timedelta(hours=2), name="SAST")
-REPORT_PATH_DEFAULT = Path(__file__).resolve().parents[1] / "docs" / "dev" / "CHG-TW-001-run-report.md"
+REPORT_PATH_DEFAULT = Path(__file__).resolve().parents[1] / "docs" / "dev" / "initial-source-survey-run-report.md"
 
 
 def _now() -> str:

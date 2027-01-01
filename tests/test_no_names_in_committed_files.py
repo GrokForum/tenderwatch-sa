@@ -24,7 +24,7 @@ from tw.export import build_public_export
 from tw.pilot import apply_classification
 
 ROOT = Path(__file__).resolve().parents[1]
-REPORT = ROOT / "docs" / "dev" / "CHG-TW-002-classification-report.md"
+REPORT = ROOT / "docs" / "dev" / "supplier-classification-report.md"
 
 FIXTURE_NAMES = [
     "Northriver Widgets (Pty) Ltd",  # confirmed

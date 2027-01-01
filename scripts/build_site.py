@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CHG-TW-006: build the DRAFT register site from the DEV export and scan every generated file.
+"""Draft register site: build the DRAFT register site from the DEV export and scan every generated file.
 
     python3 scripts/build_site.py                 # writes data/local/site-build/ (git-ignored)
     python3 scripts/build_site.py --out DIR       # any other directory (for example a site-repo worktree)

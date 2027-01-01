@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the CHG-TW-001 DEV pilot ingest and write the local run report. Does not push."""
+"""Run the initial source survey DEV pilot ingest and write the local run report. Does not push."""
 from __future__ import annotations
 
 import json

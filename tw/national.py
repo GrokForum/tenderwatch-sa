@@ -1,13 +1,13 @@
-"""CHG-TW-011: buyers beyond the City of Cape Town, from the pinned eTenders OCDS file (OCP publication 143).
+"""Additional buyers: buyers beyond the City of Cape Town, from the pinned eTenders OCDS file (OCP publication 143).
 
-DEV staging only. Rows keep the City pipeline's shape and rules: the CHG-TW-002 classifier (legal form from the
-name; no second source, so no City link), POPIA stripping and checks, CHG-TW-010 one-person-name holds at build
+DEV staging only. Rows keep the City pipeline's shape and rules: the supplier legal-form classification classifier (legal form from the
+name; no second source, so no City link), POPIA stripping and checks, one-person business-name masking one-person-name holds at build
 time. eTenders carries no CIPC registration numbers, so a registration year (and age band) is never derived for
 these rows: ``Year: Unknown``, until a second free public source gives a matching detail (later change).
 
-Stages (config/national.json): ``stage1`` = eThekwini and Mangaung, the two metros the source pack named;
+Stages (config/national.json): ``two-metros`` = eThekwini and Mangaung, the two metros the source pack named;
 ``all`` = every buyer with an award. The City of Cape Town is always excluded here: its rows come from the
-CHG-TW-002 DEV export.
+Supplier legal-form classification DEV export.
 """
 from __future__ import annotations
 
@@ -34,7 +34,7 @@ class StageOutOfBounds(ValueError):
 def load_national_config(path: Path = CONFIG) -> dict:
     cfg = json.loads(path.read_text(encoding="utf-8"))
     if cfg.get("env") != "DEV":
-        raise RuntimeError("CHG-TW-011 config must name env DEV")
+        raise RuntimeError("additional buyers config must name env DEV")
     return cfg
 
 

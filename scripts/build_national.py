@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""CHG-TW-011: DEV build of the register with buyers beyond the City of Cape Town (staging; publishes nothing).
+"""Additional buyers: DEV build of the register with buyers beyond the City of Cape Town (staging; publishes nothing).
 
-    python3 scripts/build_national.py                      # stage1 (eThekwini, Mangaung) into data/local/site-build-national-stage1/
+    python3 scripts/build_national.py                      # two-metros (eThekwini, Mangaung) into data/local/site-build-national-two-metros/
     python3 scripts/build_national.py --stage all          # every buyer with an award
     python3 scripts/build_national.py --out DIR
 

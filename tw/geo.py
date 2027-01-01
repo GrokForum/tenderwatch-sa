@@ -1,9 +1,9 @@
-"""CHG-TW-033: shared geography key for tender buyers (Wave 2 shared groundwork).
+"""Shared geography and site metadata: shared geography key for tender buyers (shared groundwork).
 
 Pins the watch-directory geography reference (tag geo-v1.0.0) through geo-ref.lock.json and joins each
 buyer to (mdb_code, mdb_vintage) against the vendored copy of sa_geo_municipalities.json.
 
-Rules (shared groundwork plan, RFC-WD-004):
+Rules (shared groundwork plan, shared geography specification):
 - mdb_code is the string exactly as published in the reference table; it is never built from a name.
 - A buyer is municipal when its name matches the reference table (name_short or name_official, with or
   without "Local", "District" or "Metropolitan" and "Municipality"), when it is listed in the reviewed
@@ -288,7 +288,7 @@ def render_buyers_geo(joined: Mapping, lock: Mapping | None = None) -> str:
     return json.dumps(doc, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
 
 def province_row_coverage(rows: Iterable[Mapping], joined: Mapping) -> list[dict]:
-    """CHG-TW-034: counts-only award-row and buyer coverage by canonical province code.
+    """National eTenders reliability improvements: counts-only award-row and buyer coverage by canonical province code.
 
     Uses the already-verified buyer geography join so every row is accounted for under one of the
     nine canonical province codes or under province_code null (national/unassigned buyers).

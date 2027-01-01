@@ -1,4 +1,4 @@
-"""CHG-TW-004 lookup-pool scoring: unknown dates never score young (synthetic records, invented names only)."""
+"""Registration-number matching lookup-pool scoring: unknown dates never score young (synthetic records, invented names only)."""
 import datetime as dt
 
 import pytest

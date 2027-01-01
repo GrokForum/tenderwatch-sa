@@ -6,7 +6,7 @@ prints a JSON report (and a short text summary) of CIPC and CSD coverage.
 
 Default input
 -------------
-  /workspace/publicfunds/src/full.jsonl.gz
+  ../publicfunds/src/full.jsonl.gz
   size: 11,676,874 bytes
   sha256: a2849a632148ca1eb59c0ceabeb45de16be0698a1804a485cf93417542435225
   PublicFunds fetch: 2026-10-19 09:38 SAST (Africa/Johannesburg)
@@ -57,7 +57,11 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-DEFAULT_INPUT = Path("/workspace/publicfunds/src/full.jsonl.gz")
+if str(Path(__file__).resolve().parents[1]) not in sys.path:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from tw.config import resolve_input_path, display_input_path  # noqa: E402
+
+DEFAULT_INPUT = resolve_input_path("../publicfunds/src/full.jsonl.gz")
 EXPECTED_SHA256 = "a2849a632148ca1eb59c0ceabeb45de16be0698a1804a485cf93417542435225"
 EXPECTED_SIZE = 11_676_874
 CIPC_RE = re.compile(r"(?:19|20)\d{2}/\d{6}/\d{2}")
@@ -202,7 +206,7 @@ def count(path: Path) -> dict:
 
     report = {
         "input": {
-            "path": str(path),
+            "path": display_input_path(path),
             "size_bytes": path.stat().st_size,
             "sha256": sha256_file(path),
             "publicfunds_fetched_at_sast": "2026-10-19 09:38 SAST (Africa/Johannesburg)",

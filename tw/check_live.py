@@ -1,7 +1,7 @@
-"""CHG-TW-007: read-only live check of the TenderWatch test site.
+"""Nightly build and publishing: read-only live check of the TenderWatch test site.
 
 Fetches public URLs with TLS verification on and reports PASS or FAIL per check. Writes nothing, sends no
-cookies or credentials. Standard library only. Pattern: PublicFunds scripts/check_live.py (CHG-2026-032/061).
+cookies or credentials. Standard library only. Pattern: PublicFunds scripts/check_live.py (PublicFunds live-check specification).
 
 Checks:
   tls_home        GET / over HTTPS with certificate verification returns 200
@@ -82,7 +82,7 @@ def make_fetch(site: str, *, timeout: float = 20.0, retries: int = 2, retry_dela
 
 
 def _describe(e: Exception | None) -> str:
-    """CHG-TW-009: one classified line (tw/fetch_log.py), so a certificate error is named, not hidden."""
+    """Fetch-error recording: one classified line (tw/fetch_log.py), so a certificate error is named, not hidden."""
     if e is None:
         return "unknown error"
     kind, detail = classify_error(e)
@@ -113,7 +113,7 @@ def check_live(site: str = DEFAULT_SITE, *, expected: Mapping | None = None, fet
             return fetch(site + path)
         except Exception as e:  # noqa: BLE001
             kind, _ = classify_error(e)
-            return f"{str(e) or type(e).__name__} [fetch error: {kind}]"  # CHG-TW-009: counted in the run record
+            return f"{str(e) or type(e).__name__} [fetch error: {kind}]"  # counted in the run record
 
     home = get("/")
     if isinstance(home, str):

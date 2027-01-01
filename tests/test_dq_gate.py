@@ -1,4 +1,4 @@
-"""CHG-TW-012: the data-quality gate on the committed synthetic fixtures (what CI runs)."""
+"""Continuous integration checks: the data-quality gate on the committed synthetic fixtures (what CI runs)."""
 from __future__ import annotations
 
 import json

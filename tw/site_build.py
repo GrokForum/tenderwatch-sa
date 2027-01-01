@@ -1,4 +1,4 @@
-"""CHG-TW-006: load the DEV inputs, build the site and run the public-file scans."""
+"""Draft register site: load the DEV inputs, build the site and run the public-file scans."""
 from __future__ import annotations
 
 import hashlib
@@ -10,21 +10,21 @@ import tempfile
 from pathlib import Path
 
 from tw.classification_report import withheld_names
-from tw.config import load_config
+from tw.config import load_config, existing_classified
 from tw.popia_names import apply_auto_holds, one_person_reason, write_review_candidates
 from tw.public_scan import run_all
 from tw.site import UnsafeBuild, build_rows, build_site, load_lookups, shown_names
 
 ROOT = Path(__file__).resolve().parents[1]
 WAREHOUSE = ROOT / "data" / "local" / "warehouse"
-CLASSIFIED = WAREHOUSE / "awards_classified_chg_tw_002.jsonl"
+CLASSIFIED = WAREHOUSE / "awards_classified_suppliers.jsonl"
 CITY = WAREHOUSE / "city_register.jsonl"
 LOOKUPS = ROOT / "data" / "local" / "lookups.csv"
-HOLDS = ROOT / "data" / "local" / "popia_holds.json"  # git-ignored; never committed (CHG-TW-008)
-REVIEW_CANDIDATES = ROOT / "data" / "local" / "popia_review_candidates.csv"  # git-ignored (CHG-TW-010)
+HOLDS = ROOT / "data" / "local" / "popia_holds.json"  # git-ignored; never committed (local privacy holds)
+REVIEW_CANDIDATES = ROOT / "data" / "local" / "popia_review_candidates.csv"  # git-ignored (one-person business-name masking)
 HOLD_KEYS = {"ocid", "award_id", "basis", "name_key"}
 # Words too common to count as a name in the basis check (legal forms and trade words).
-# Tracked config, fail closed if missing (CHG-TW-014). A word from this list is not
+# Tracked config, fail closed if missing (privacy and wording maintenance). A word from this list is not
 # exempted when it also occurs in the held supplier's own name.
 GENERIC_WORDS_PATH = ROOT / "config" / "generic_words.txt"
 
@@ -65,7 +65,7 @@ def _date_only(s: str | None) -> str | None:
 
 
 def load_holds(path: Path | None = None) -> list[dict]:
-    """CHG-TW-008: POPIA holds from the git-ignored local file, keyed by award record (ocid and award_id).
+    """Local privacy holds: POPIA holds from the git-ignored local file, keyed by award record (ocid and award_id).
 
     The file is never committed (the repository is to be open-sourced, and a record id next to a hold basis
     would let anyone look the name up in the public eTenders data). It is seeded once into each checkout,
@@ -73,7 +73,7 @@ def load_holds(path: Path | None = None) -> list[dict]:
     """
     path = HOLDS if path is None else path
     if not path.is_file():
-        raise UnsafeBuild("holds file missing: seed data/local/popia_holds.json (CHG-TW-008); not building")
+        raise UnsafeBuild("holds file missing: seed data/local/popia_holds.json (local privacy holds); not building")
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as e:
@@ -101,7 +101,7 @@ def load_holds(path: Path | None = None) -> list[dict]:
             raise UnsafeBuild(f"holds file entry {i}: basis is required")
         name_key = h.get("name_key")
         if not isinstance(name_key, str) or not name_key.strip():
-            raise UnsafeBuild(f"holds file entry {i}: name_key is required (second detail, CHG-TW-008 rev 3)")
+            raise UnsafeBuild(f"holds file entry {i}: name_key is required (second detail, local privacy holds rev 3)")
         key = (ocid.strip(), award)
         if key in seen:
             raise UnsafeBuild(f"holds file entry {i}: duplicate award record")
@@ -122,7 +122,7 @@ def _name_words(row: dict) -> set[str]:
     """Words of four or more letters in a row's names (for example a surname).
 
     Generic trade words that occur in this row's names stay in the set: they are not
-    exempted for that supplier (CHG-TW-014).
+    exempted for that supplier (privacy and wording maintenance).
     """
     words: set[str] = set()
     for n in _names_of(row):
@@ -179,7 +179,7 @@ def pending_names_shown_elsewhere(
     public_buyers: set[str] | None = None,
     static_text_up: str = "",
 ) -> set[str]:
-    """CHG-TW-011 / CHG-TW-032: plain-pending (no_suffix) names that are already public elsewhere.
+    """Additional buyers / national live eTenders feed: plain-pending (no_suffix) names that are already public elsewhere.
 
     Exempts a no_suffix (non-personal, non-held) name only when it is:
       1. Already shown unmasked on another Confirmed row (allowed), OR
@@ -217,10 +217,11 @@ def pending_names_shown_elsewhere(
 
 
 def load_inputs(extra_rows: list[dict] | None = None, *, etenders_retrieved: str | None = None) -> dict:
-    """The City DEV export (exactly EXPECTED_ROWS rows), plus CHG-TW-011 national rows when given."""
-    if not CLASSIFIED.is_file():
-        raise FileNotFoundError("DEV export missing: run scripts/run_chg_tw_002_classify.py first")
-    rows = _jsonl(CLASSIFIED)
+    """The City DEV export (exactly EXPECTED_ROWS rows), plus additional buyers national rows when given."""
+    classified = existing_classified(CLASSIFIED)
+    if not classified.is_file():
+        raise FileNotFoundError("DEV export missing: run scripts/run_supplier_classification.py first")
+    rows = _jsonl(classified)
     if len(rows) != EXPECTED_ROWS:
         raise ValueError(f"expected {EXPECTED_ROWS} rows in the DEV export, got {len(rows)}")
     if extra_rows:
@@ -229,7 +230,7 @@ def load_inputs(extra_rows: list[dict] | None = None, *, etenders_retrieved: str
             raise UnsafeBuild("a national row repeats a City row; not building")
         rows = rows + [dict(r) for r in extra_rows]
     holds_applied = apply_holds(rows, load_holds())  # before withheld_names, so the scans also look for held names
-    auto_holds = apply_auto_holds(rows)  # CHG-TW-010: one-person business names, also before withheld_names
+    auto_holds = apply_auto_holds(rows)  # one-person business names, also before withheld_names
     write_review_candidates(rows, REVIEW_CANDIDATES)
     city = _jsonl(CITY) if CITY.is_file() else []
     city_meta = {}
@@ -238,7 +239,7 @@ def load_inputs(extra_rows: list[dict] | None = None, *, etenders_retrieved: str
             city_meta.setdefault(c["source_url"], {"retrieved": _date_only(c.get("retrieved_at"))})
     cfg = load_config()
     retrieved = _date_only(etenders_retrieved) or _date_only(cfg["etenders_ocds"].get("publicfunds_fetched_at_sast")) or ""
-    digest = hashlib.sha256(CLASSIFIED.read_bytes()).hexdigest()
+    digest = hashlib.sha256(classified.read_bytes()).hexdigest()
     all_names = {r.get("supplier_name") for r in rows} | {c.get("supplier_name") for c in city}
     all_names = {n.strip() for n in all_names if n and n.strip()}
     return {"rows": rows, "city_meta": city_meta, "etenders_retrieved": retrieved, "input_sha256": digest,
@@ -266,7 +267,7 @@ def run_build(out_dir: Path, *, extra_rows: list[dict] | None = None,
               municipal_buyers: set[str] | None = None,
               etenders_retrieved: str | None = None) -> dict:
     inp = load_inputs(extra_rows, etenders_retrieved=etenders_retrieved)
-    if extra_rows:  # CHG-TW-011: the input hash covers the national rows too
+    if extra_rows:  # the input hash covers the national rows too
         h = hashlib.sha256(inp["input_sha256"].encode())
         for r in extra_rows:
             h.update(json.dumps(r, sort_keys=True).encode("utf-8"))
@@ -281,9 +282,9 @@ def run_build(out_dir: Path, *, extra_rows: list[dict] | None = None,
         model = build_rows(inp["rows"], lookups=inp["lookups"], city_meta=inp["city_meta"],
                            etenders_retrieved=inp["etenders_retrieved"], municipal_buyers=municipal_buyers)
         allowed = shown_names(model["rows"])
-        # CHG-TW-010 gate: no shown name may read as a person's name (defence in depth behind apply_auto_holds).
+        # One-person business-name masking gate: no shown name may read as a person's name (defence in depth behind apply_auto_holds).
         if any(one_person_reason(n) == "personal_stem" for n in allowed):
-            raise UnsafeBuild("a shown supplier name reads as a person's name (CHG-TW-010); not building")
+            raise UnsafeBuild("a shown supplier name reads as a person's name (one-person business-name masking); not building")
         static_up = ""
         if extra_rows:
             for rel in ("404.html", "method/index.html", "method/registration-numbers/index.html", "privacy/index.html"):

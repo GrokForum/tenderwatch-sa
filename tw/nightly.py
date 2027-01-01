@@ -1,13 +1,13 @@
-"""CHG-TW-007: nightly build, gated publish and live check, with one dated PASS/FAIL record per night.
+"""Nightly build and publishing: nightly build, gated publish and live check, with one dated PASS/FAIL record per night.
 
 Steps (each one is recorded):
   1. preflight   repository head, branch, tracked files clean
-  1b. fetch      CHG-TW-027: only if config/nightly.json has "fetch_enabled": true. Fetch the eTenders OCDS releases
+  1b. fetch      incremental eTenders fetch: only if config/nightly.json has "fetch_enabled": true. Fetch the eTenders OCDS releases
                  newer than the pinned OCP file from the free public API (robots read first, rate-limited) and stage
                  and classify their award rows under data/local/. Never publishes; a failed or incomplete fetch is
                  recorded: a fetch gap is AMBER in the night record; a robots refusal, a crash, an HTTP 4xx or zero
                  pages read is FAIL. The build still runs on the inputs held, and the fetch date never moves the stamp.
-  2. refresh     re-run the CHG-TW-002 classification from the pinned DEV inputs (local files only)
+  2. refresh     re-run the supplier legal-form classification classification from the pinned DEV inputs (local files only)
   3. build       build the DRAFT site into data/local/site-build/ and run every public-file scan (the gate)
   4. tracked     no tracked file changed (the run report goes to data/local/nightly/, not docs/dev/)
   5. publish     only if config/nightly.json has "publish_enabled": true AND the run was given --publish AND the
@@ -151,7 +151,7 @@ def publish_to_site(staging: Path, site_dir: Path, cfg: dict, publish_flag: bool
     # Public commits carry the neutral role identity only, never the box's git identity (no bot or personal name).
     _git(["-c", f"user.name={PUBLISHER_NAME}", "-c", f"user.email={PUBLISHER_EMAIL}",
           "commit", "-q", f"--author={PUBLISHER_NAME} <{PUBLISHER_EMAIL}>",
-          "-m", f"data: nightly build {date_sast} (CHG-TW-007)"], site_dir, run)
+          "-m", f"data: nightly build {date_sast} (nightly build and publishing)"], site_dir, run)
     sha = _git(["rev-parse", "HEAD"], site_dir, run)
     _git(["push", push_url, "main:main"], site_dir, run)  # the verified URL; fast-forward only: no --force, ever
     return f"published {sha[:12]}"
@@ -174,7 +174,7 @@ def ensure_log_worktree(branch: str, run: Runner = subprocess.run, root: Path = 
             if p.name != ".git":
                 shutil.rmtree(p) if p.is_dir() else p.unlink()
         (worktree / "README.md").write_text(
-            "# TenderWatch nightly log (CHG-TW-007)\n\nOne line per night in `nightly/results.csv` and one JSON "
+            "# TenderWatch nightly log (nightly build and publishing)\n\nOne line per night in `nightly/results.csv` and one JSON "
             "file per night. Counts and check results only; no names.\n", encoding="utf-8")
     return worktree
 
@@ -198,7 +198,7 @@ def commit_log(rec: dict, cfg: dict, run: Runner = subprocess.run, root: Path = 
     wt = ensure_log_worktree(cfg["log_branch"], run, root, worktree)
     write_record(rec, wt / "nightly")
     _git(["add", "-A"], wt, run)
-    _git(["commit", "-q", "-m", f"nightly {rec['date_sast']} {rec['trigger']}: {rec['result']} (CHG-TW-007)"], wt, run)
+    _git(["commit", "-q", "-m", f"nightly {rec['date_sast']} {rec['trigger']}: {rec['result']} (nightly build and publishing)"], wt, run)
     if cfg.get("push_log") is True:
         _git(["push", "origin", cfg["log_branch"]], wt, run)
         return "committed and pushed"
@@ -255,7 +255,7 @@ def run_nightly(*, publish_flag: bool = False, manual: bool = False, site_dir: P
             elif fetched.get("complete"):
                 rec["fetch"] = "PASS"
             else:
-                # Reviewers' proposal (pending the owner's decision): a fetch gap (time or request cap, unreadable
+                # independent checks' proposal (not yet decided): a fetch gap (time or request cap, unreadable
                 # notices, HTTP 5xx) is AMBER, with the counts and skips; it is not a night FAIL.
                 if fetched.get("time_budget_stop"):
                     what = "was not started (the run-time budget was used up before robots.txt)"
@@ -292,7 +292,7 @@ def run_nightly(*, publish_flag: bool = False, manual: bool = False, site_dir: P
         try:
             if build is None:
                 from tw.site_build import run_build
-                result = run_build(staging)  # CHG-TW-027: the fetch date is never wired into the retrieval stamp
+                result = run_build(staging)  # the fetch date is never wired into the retrieval stamp
             else:
                 result = build(staging)
             rec["build"] = "PASS"
@@ -335,7 +335,7 @@ def run_nightly(*, publish_flag: bool = False, manual: bool = False, site_dir: P
             results = live(cfg["site_url"], expected=manifest)
     rec["check_live"] = cl.overall(results)
     rec["check_live_failed"] = ";".join(f"{c}: {d}" for c, s, d in results if s != cl.PASS)
-    rec["fetch_errors"] = live_fetch_errors(results)  # CHG-TW-009: never silent; counted in the record
+    rec["fetch_errors"] = live_fetch_errors(results)  # never silent; counted in the record
     rec["steps"]["check_live"] = [list(r) for r in results]
     ok = ok and rec["check_live"] == cl.PASS and manifest is not None and fetch_ok
     rec["result"] = "FAIL" if not ok else ("AMBER" if fetch_amber else "PASS")
@@ -353,7 +353,7 @@ FETCH_ERROR_RE = re.compile(r"\[fetch error: ([a-z_]+)\]")
 
 
 def live_fetch_errors(results: list) -> dict:
-    """CHG-TW-009: count the live checks that failed because a fetch failed, by kind (TLS certificate etc.)."""
+    """Fetch-error recording: count the live checks that failed because a fetch failed, by kind (TLS certificate etc.)."""
     kinds: dict[str, int] = {}
     for r in results:
         m = FETCH_ERROR_RE.search(str(r[2])) if len(r) > 2 else None

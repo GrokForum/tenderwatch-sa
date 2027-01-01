@@ -1,4 +1,4 @@
-"""Site-wide data-refresh health line (CHG-TW-023)."""
+"""Site-wide data-refresh health line (data-refresh health line)."""
 from __future__ import annotations
 
 from datetime import date, datetime, timezone, timedelta

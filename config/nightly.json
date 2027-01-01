@@ -1,5 +1,5 @@
 {
-  "rfc": "CHG-TW-007",
+  "rfc": "nightly build and publishing",
   "site_url": "https://tenderwatch.grokforum.site",
   "site_repo": "GrokForum/tenderwatch-site",
   "site_checkout": "tenderwatch-site-nightly",
@@ -8,5 +8,5 @@
   "fetch_enabled": false,
   "log_branch": "ops/nightly-log",
   "pages_wait_seconds": 600,
-  "note": "fetch_enabled (CHG-TW-027, default false; turning it on needs the owner's GO) only reads the free public eTenders API into data/local and never publishes. publish_enabled and push_log stay false until the owner's GO on the exact head of a reviewed change that sets them; the routine also omits --publish until then; the push_log destination is pending a later reviewed decision"
+  "note": "fetch_enabled (incremental eTenders fetch, default false; turning it on needs the explicit authorisation) only reads the free public eTenders API into data/local and never publishes. publish_enabled and push_log stay false until the explicit authorisation on the exact head of a reviewed change that sets them; the routine also omits --publish until then; the push_log destination is pending a later reviewed decision"
 }

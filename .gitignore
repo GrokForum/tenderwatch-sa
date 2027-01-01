@@ -6,11 +6,11 @@ __pycache__/
 # Local DEV data (samples under data/samples/ are tracked)
 data/raw/
 data/local/
-# CHG-TW-002: per-name two-person check lists stay local (no supplier names in committed files)
+# per-name two-person check lists stay local (no supplier names in committed files)
 data/local/check_queue.csv
 data/local/confirmed_suppliers.csv
 .venv/
 *.duckdb
 *.egg-info/
-# CHG-TW-008: POPIA holds by award record stay local (never committed)
+# POPIA holds by award record stay local (never committed)
 data/local/popia_holds.json

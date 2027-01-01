@@ -1,4 +1,4 @@
-"""Young-supplier indicator and company-age bands (CHG-TW-001 §6 / §16 Q4)."""
+"""Young-supplier indicator and company-age bands (initial source survey §6 / §16 Q4)."""
 from __future__ import annotations
 
 from typing import Literal
@@ -40,7 +40,7 @@ def young_supplier_indicator(
     registration_year: int | None,
     award_year: int | None,
 ) -> Indicator:
-    """yes only for bands same and -1; -2 and older are no and do not set yes."""
+    """Yes only for bands same and -1; -2 and older are no and do not set yes."""
     band = age_band(supplier_type, registration_year, award_year)
     if band in ("same", "-1"):
         return "yes"

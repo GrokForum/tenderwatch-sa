@@ -3,7 +3,7 @@
     "warehouse_rows": 291,
     "ocds_sha256": "a2849a632148ca1eb59c0ceabeb45de16be0698a1804a485cf93417542435225"
   },
-  "chg_tw_002_confirmed_rows": 66,
+  "confirmed_supplier_rows": 66,
   "confirmed_rows_by_legal_name_source": {
     "city_register": 64,
     "ocds": 2

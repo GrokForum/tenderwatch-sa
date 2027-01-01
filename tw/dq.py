@@ -1,6 +1,6 @@
-"""CHG-TW-009 and CHG-TW-012: the data-quality report of a run, and the data-quality gate.
+"""Fetch-error recording and continuous integration checks: the data-quality report of a run, and the data-quality gate.
 
-CHG-TW-009: the report of a run (git-ignored, data/local/warehouse/dq-report.json).
+Fetch-error recording: the report of a run (git-ignored, data/local/warehouse/dq-report.json).
 
 This change gives the report its first section, ``fetch``: every collector request, ok or failed, with
 failed ones classified (tw/fetch_log.py), so a TLS certificate error or an HTTP 500 is visible in the report
@@ -48,7 +48,7 @@ def write_report(path: Path, report: dict) -> Path:
     return path
 
 
-# --- CHG-TW-012: the data-quality gate --------------------------------------------------------------------
+# --- Continuous integration checks: the data-quality gate --------------------------------------------------------------------
 
 PASS, FAIL, WARN = "PASS", "FAIL", "WARN"
 # Frozen copy of the published CSV schema: a change to tw/site.py's CSV_FIELDS fails the gate until this is updated
@@ -59,7 +59,7 @@ EXPECTED_CSV_FIELDS = ("award_date", "buyer", "tender_reference", "ocds_id", "su
 MANIFEST_KEYS = {"site", "status", "responsible_party", "contact", "rules", "input_sha256", "etenders_retrieved",
                  "data_refreshed_sast", "data_cadence",
                  "rows_total", "group_counts", "year_counts", "files", "content_sha256",
-                 # CHG-TW-033: dataset-catalogue keys and geography pin (Wave 2 shared groundwork)
+                 # dataset-catalogue keys and geography pin (shared groundwork)
                  "site_id", "data_as_of", "cadence_days", "indexable", "methodology_url", "manifest_url",
                  "licence_code", "licence_data", "geo_ref", "geo_join", "province_coverage"}
 GROUPS = ("unmasked", "held", "personal", "pending", "withheld")
@@ -144,7 +144,7 @@ def gate(result: dict, out_dir: Path, *, bounds: tuple[int, int], groups: dict |
 def synthetic_inputs(fixture_dir: Path, rows_expected: int):
     """Point the site build at the committed synthetic fixtures (CI); restores the module afterwards.
 
-    CI never sees the real holds file or DEV data: the real build stays on the box (CHG-TW-012).
+    CI never sees the real holds file or DEV data: the real build stays on the box (continuous integration checks).
     """
     from tw import public_scan, site_build
     saved = {k: getattr(site_build, k) for k in ("CLASSIFIED", "CITY", "LOOKUPS", "HOLDS", "EXPECTED_ROWS")}

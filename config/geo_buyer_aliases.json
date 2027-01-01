@@ -1,5 +1,5 @@
 {
-  "_comment": "CHG-TW-033: reviewed buyer-name variants for the geography join. Keys are buyer names exactly as published by the source; values are mdb_code values in the pinned reference table (data/geo/sa_geo_municipalities.json, vintage 2021). Only spelling, word-order and province-suffix variants are listed. A buyer that looks municipal but is not matched by name and is not listed here stays mdb_code null with geo_reason unmatched_municipal, for review. Public bodies only; no supplier names.",
+  "_comment": "shared geography and site metadata: reviewed buyer-name variants for the geography join. Keys are buyer names exactly as published by the source; values are mdb_code values in the pinned reference table (data/geo/sa_geo_municipalities.json, vintage 2021). Only spelling, word-order and province-suffix variants are listed. A buyer that looks municipal but is not matched by name and is not listed here stays mdb_code null with geo_reason unmatched_municipal, for review. Public bodies only; no supplier names.",
   "mdb_vintage": "2021",
   "aliases": {
     "Bergrivier - WC Local Municipality": "WC013",

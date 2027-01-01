@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""CHG-TW-004 lookup-pool counts (counts only; never prints names or ids).
+"""Registration-number matching lookup-pool counts (counts only; never prints names or ids).
 
-Reproduces the numbers in docs/rfc/CHG-TW-004.md §4.2, §4.3 and §13.1 from
-the local DEV outputs of CHG-TW-001 / CHG-TW-002.
+Reproduces the numbers in docs/rfc/registration-number-matching.md §4.2, §4.3 and §13.1 from
+the local DEV outputs of initial source survey / supplier legal-form classification.
 
 Inputs (read-only)
 ------------------
-* data/local/warehouse/awards_classified_chg_tw_002.jsonl  (the 291 classified rows)
-* The pinned eTenders OCDS file named in config/chg-tw-001-dev.json
+* data/local/warehouse/awards_classified_suppliers.jsonl  (the 291 classified rows)
+* The pinned eTenders OCDS file named in config/initial-dev.json
   (`etenders_ocds.paths`, SHA-256 checked against `etenders_ocds.sha256`).
   It is the same pilot input the warehouse was built from, and it is needed only
   for the "first seen as an eTenders winner" date of the young-company rule.
-Nothing is written except, with --write, scripts/count_chg_tw_004_lookup_pool.out.json
+Nothing is written except, with --write, scripts/count_lookup_pool.out.json
 (counts only, no timestamps, so repeated runs give identical output).
 
 Pool and eligibility (§4.2)
@@ -54,7 +54,7 @@ Score per factor (§4.3)
 Batch order (tie-break)
 -----------------------
 Sort by: score desc; value desc; number of rows desc; earliest award_date asc;
-smallest award_id (internal only, never printed): all-digit ids compare
+smallest award_id (not published, never printed): all-digit ids compare
 numerically ('9' before '10') and come before non-numeric ids, which compare
 as strings (tw.lookup_pool.award_id_sort_key). An unknown earliest award date
 or award id sorts last. Batch 1 = first 10.
@@ -73,13 +73,14 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from tw.config import resolve_input_path, existing_classified  # noqa: E402
 from tw.normalise import norm_name  # noqa: E402
 from tw.supplier_type import is_multi_entity  # noqa: E402
 from tw.lookup_pool import award_id_sort_key, earliest_known, parse_known_date, score_entities  # noqa: E402
 
-WAREHOUSE = ROOT / "data/local/warehouse/awards_classified_chg_tw_002.jsonl"
-CONFIG = ROOT / "config/chg-tw-001-dev.json"
-OUT = ROOT / "scripts/count_chg_tw_004_lookup_pool.out.json"
+WAREHOUSE = ROOT / "data/local/warehouse/awards_classified_suppliers.jsonl"
+CONFIG = ROOT / "config/initial-dev.json"
+OUT = ROOT / "scripts/count_lookup_pool.out.json"
 BATCH = 10
 
 
@@ -94,7 +95,7 @@ def sha256(path: Path) -> str:
 def ocds_path() -> tuple[Path, str]:
     cfg = json.loads(CONFIG.read_text())["etenders_ocds"]
     for p in cfg["paths"]:
-        path = Path(p)
+        path = resolve_input_path(p)
         if path.exists():
             digest = sha256(path)
             if digest != cfg["sha256"]:
@@ -125,7 +126,7 @@ def main() -> int:
     ap.add_argument("--write", action="store_true", help="write the counts-only .out.json")
     args = ap.parse_args()
 
-    rows = [json.loads(l) for l in WAREHOUSE.open()]
+    rows = [json.loads(l) for l in existing_classified(WAREHOUSE).open()]
     path, digest = ocds_path()
     first = first_seen_dates(path)
 
@@ -172,7 +173,7 @@ def main() -> int:
     reported_rows = [r for r in confirmed if r["legal_form_fact_label"] == "Reported"]
     out = {
         "inputs": {"warehouse_rows": len(rows), "ocds_sha256": digest},
-        "chg_tw_002_confirmed_rows": len(confirmed),
+        "confirmed_supplier_rows": len(confirmed),
         "confirmed_rows_by_legal_name_source": dict(sorted(collections.Counter(r["legal_name_source"] for r in confirmed).items())),
         "reported_rows": len(reported_rows),
         "reported_rows_by_legal_name_source": dict(sorted(collections.Counter(r["legal_name_source"] for r in reported_rows).items())),

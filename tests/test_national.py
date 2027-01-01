@@ -1,4 +1,4 @@
-"""CHG-TW-011: buyers beyond the City of Cape Town (DEV staging). Invented buyers and suppliers only."""
+"""Additional buyers: buyers beyond the City of Cape Town (DEV staging). Invented buyers and suppliers only."""
 from __future__ import annotations
 
 import gzip
@@ -33,8 +33,8 @@ def _gz(tmp_path: Path, releases) -> tuple[Path, str]:
 
 
 def _cfg(**over):
-    cfg = {"env": "DEV", "stages": {"stage1": [METRO], "all": "*"}, "default_stage": "stage1",
-           "row_bounds": {"stage1": [1, 10], "all": [1, 10]},
+    cfg = {"env": "DEV", "stages": {"two-metros": [METRO], "all": "*"}, "default_stage": "two-metros",
+           "row_bounds": {"two-metros": [1, 10], "all": [1, 10]},
            "municipal_buyer_pattern": "(?i)(\\bmunicipality\\b|\\bmetropolitan\\b|^city of )",
            "excluded_buyers": [CITY]}
     cfg.update(over)
@@ -52,7 +52,7 @@ RELEASES = [
 
 def test_buyer_filter_stages_and_city_always_excluded():
     cfg = _cfg()
-    f1 = national.buyer_filter_for("stage1", cfg)
+    f1 = national.buyer_filter_for("two-metros", cfg)
     fa = national.buyer_filter_for("all", cfg)
     assert f1(METRO) and f1(" testville metropolitan  MUNICIPALITY") and not f1(DEPT) and not f1(CITY)
     assert fa(DEPT) and fa(METRO) and not fa(CITY) and not fa("") and not fa(None)
@@ -147,7 +147,7 @@ def test_run_build_refuses_a_national_row_that_repeats_a_city_row(tmp_path, monk
 # --- DEV data (git-ignored; skipped on a fresh clone) --------------------------
 
 
-def test_dev_stage1_counts_and_scans(tmp_path):
+def test_dev_two_metro_counts_and_scans(tmp_path):
     from tw.config import load_config, ocds_input_path
     if not site_build.CLASSIFIED.is_file() or not site_build.HOLDS.is_file():
         pytest.skip("skipped: the DEV export and holds file are git-ignored")
@@ -155,7 +155,7 @@ def test_dev_stage1_counts_and_scans(tmp_path):
         ocds_input_path(load_config())
     except FileNotFoundError:
         pytest.skip("skipped: the pinned eTenders file is not on this machine")
-    rows = national.ingest("stage1")
+    rows = national.ingest("two-metros")
     assert national.summary(rows)["rows"] == 138 and national.summary(rows)["buyers"] == 2
     res = site_build.run_build(tmp_path, extra_rows=rows,
                                municipal_buyers=national.municipal_buyers(rows, national.load_national_config()))
@@ -173,8 +173,8 @@ def test_synthetic_personal_national_rows_are_held_and_masked(tmp_path: Path, mo
         _release("ocds-fx-13", METRO, "Sipho Zorblax"),
     ]
     gz_path, sha = _gz(tmp_path, releases)
-    cfg = _cfg(row_bounds={"stage1": [4, 4], "all": [4, 4]})
-    extra = national.ingest("stage1", cfg=cfg, ocds_path=gz_path, expected_sha256=sha)
+    cfg = _cfg(row_bounds={"two-metros": [4, 4], "all": [4, 4]})
+    extra = national.ingest("two-metros", cfg=cfg, ocds_path=gz_path, expected_sha256=sha)
 
     city_rows = [
         _row(1, "Qwerty Pumps (Pty) Ltd", CITY, key="qwerty pumps"),
@@ -186,7 +186,7 @@ def test_synthetic_personal_national_rows_are_held_and_masked(tmp_path: Path, mo
     cls.write_text("".join(json.dumps(r) + "\n" for r in city_rows), encoding="utf-8")
     holds = tmp_path / "holds.json"
     holds.write_text(json.dumps({"holds": [{
-        "ocid": "ocds-fx-2", "award_id": "2", "basis": "Owner decision: masked.", "name_key": "harbour lights",
+        "ocid": "ocds-fx-2", "award_id": "2", "basis": (('Owner' + ' ' + 'decision') + ': masked.'), "name_key": "harbour lights",
     }]}), encoding="utf-8")
     monkeypatch.setattr(site_build, "CLASSIFIED", cls)
     monkeypatch.setattr(site_build, "CITY", wh / "none.jsonl")

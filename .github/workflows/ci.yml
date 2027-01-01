@@ -1,4 +1,4 @@
-# CHG-TW-012: tests plus the data-quality gate on committed synthetic fixtures.
+# tests plus the data-quality gate on committed synthetic fixtures.
 # Never publishes, never pushes, needs no secrets: the real build (real data, holds file) stays on the box.
 name: ci
 

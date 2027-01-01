@@ -1,4 +1,4 @@
-"""CHG-TW-002: legal-form suffix confirmation, two-person check queue, POPIA hold.
+"""Supplier legal-form classification: legal-form suffix confirmation, two-person check queue, POPIA hold.
 
 Synthetic names only -- no real private people or real suppliers.
 """
@@ -254,7 +254,7 @@ def test_name_only_city_link_is_reported_not_confirmed() -> None:
     assert (c.legal_form_link, c.legal_form_fact_label) == ("same_record", "Confirmed")
 
 
-# --- reviewer A fixes on PR #3 ---------------------------------------------
+# --- the first assessor fixes on PR #3 ---------------------------------------------
 # Invented names only.
 
 INITIALS_PLUS_BUSINESS = [
@@ -354,7 +354,7 @@ def test_export_rejects_named_row_with_wrong_label() -> None:
     assert bpe([row])[0]["supplier_name_fact_label"] == "Reported"
 
 
-# --- reviewer A, PR #4: outer brackets are ignored (invented names only) ---
+# --- the first assessor, PR #4: outer brackets are ignored (invented names only) ---
 
 @pytest.mark.parametrize("wrapped,plain", [
     ("(J Q Testerman and Associates)", "J Q Testerman and Associates"),

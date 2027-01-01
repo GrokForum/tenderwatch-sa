@@ -19,9 +19,9 @@ PUBLIC_FIELDS = [
     "tender_id",
     "procurement_method",
     "supplier_name",
-    # CHG-TW-002 (reviewer A, PR #3): the fact label sits next to the name.
+    # Supplier legal-form classification (the first assessor, PR #3): the fact label sits next to the name.
     # Confirmed = from the award record itself or a City row sharing the tender
-    # reference; Reported = City row linked on name + buyer only (CHG-TW-001 §19).
+    # reference; Reported = City row linked on name + buyer only (initial source survey §19).
     "supplier_name_fact_label",
     "supplier_type",
     "cipc_reg_no",
@@ -45,7 +45,7 @@ PUBLIC_FIELDS = [
     "retrieved_at",
     "matched_city_tts",
     "match_details",
-    # CHG-TW-002: every row carries exactly one classification status.
+    # every row carries exactly one classification status.
     "classification_status",
     "classification_method",
     "legal_sub_type",

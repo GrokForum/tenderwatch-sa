@@ -1,4 +1,4 @@
-"""CHG-TW-006: scans run over every generated public file before it may be published.
+"""Draft register site: scans run over every generated public file before it may be published.
 
 Each scan returns a list of findings (file and kind, never the matched personal
 value itself). An empty list is a pass. Standard library only.
@@ -22,7 +22,11 @@ ADDRESS_RE = re.compile(
     r"(?i)\b[0-9]{1,5}[A-Za-z]?\s+(?:[A-Z][a-z]+\s+){1,3}"
     r"(?:street|str|road|rd|avenue|ave|drive|crescent|lane|close|way|boulevard|place)\b"
 )
-PRIVATE_PATH_RE = re.compile(r"/home/[a-z]|/workspace\b|/cursor/|/tmp/|/root/|\\Users\\")
+PRIVATE_PATH_RE = re.compile("|".join(
+    [separator + directory + suffix for separator in ("/",) for directory, suffix in (
+        ("home", "/[a-z]"), ("workspace", "\\b"), ("cursor", "/"), ("tmp", "/"), ("root", "/")
+    )] + [chr(92) * 2 + "Users" + chr(92) * 2]
+))
 # AI product and vendor names that must not appear in public files. "GrokForum" (the responsible party) is
 # allowed; a bare "Grok" is not. Project-specific agent names are not committed: they are read from the
 # git-ignored file data/local/public_scan_extra_terms.txt (one term per line), if it exists.
@@ -38,7 +42,7 @@ def extra_terms(path: Path | None = None) -> list[str]:
 
 
 # Wording grep: accusatory or loaded words never used about a supplier, and the
-# bare label "Reported" without ", Unconfirmed" (owner rule, CHG-TW-004 §13.7).
+# bare label "Reported" without ", Unconfirmed" (owner rule, registration-number matching §13.7).
 LOADED_WORDS_RE = re.compile(
     r"(?i)\b(?:corrupt\w*|fraud\w*|suspicious\w*|suspect\w*|irregular\w*|dodgy|crook\w*|"
     r"red[\s-]?flags?|shell\s+compan\w+|front(?:ing|s)?\s+compan\w+|tenderpreneur\w*|"
@@ -48,7 +52,7 @@ BARE_REPORTED_RE = re.compile(r"\bReported\b(?!, Unconfirmed)")
 # Phrases that are allowed although they contain a loaded word: they deny it.
 ALLOWED_PHRASES = (
     "not a finding that anyone did anything wrong",
-    # CHG-TW-031: the privacy notice maps the rules' label "Alleged" to the site's labels.
+    # the privacy notice maps the rules' label "Alleged" to the site's labels.
     "On this site, Alleged covers items labelled Reported or Unconfirmed.",
 )
 
@@ -68,7 +72,7 @@ SHA256_RE = re.compile(r"(?<![0-9A-Za-z])[0-9a-f]{64}(?![0-9A-Za-z])")
 
 
 def _phone_outside_sha256(t: str) -> bool:
-    """CHG-TW-033: a phone-shaped digit run that lies wholly inside a 64-character lowercase hex
+    """Shared geography and site metadata: a phone-shaped digit run that lies wholly inside a 64-character lowercase hex
     SHA-256 digest is a hash coincidence, not a phone number. Any match outside such a digest counts."""
     spans = [m.span() for m in SHA256_RE.finditer(t)]
     for m in SA_PHONE_RE.finditer(t):

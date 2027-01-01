@@ -1,12 +1,12 @@
-"""CHG-TW-032: national live eTenders OCDS pipeline (DEV staging; publishes nothing).
+"""National live eTenders feed: national live eTenders OCDS pipeline (DEV staging; publishes nothing).
 
 Combines:
-  1. City of Cape Town baseline (CHG-TW-002 DEV export, with City register PDF links and owner holds),
-  2. National pinned baseline (CHG-TW-011 stage 'all' from OCP publication 143, up to 20 Sep 2026), and
-  3. Live eTenders OCDS API delta rows (CHG-TW-027 tw/ocds_delta.py, robots-first fail-closed,
+  1. City of Cape Town baseline (supplier legal-form classification DEV export, with City register PDF links and owner holds),
+  2. National pinned baseline (additional buyers stage 'all' from OCP publication 143, up to 20 Sep 2026), and
+  3. Live eTenders OCDS API delta rows (incremental eTenders fetch tw/ocds_delta.py, robots-first fail-closed,
      from 2026-09-20 to today across all national, provincial and municipal buyers).
 
-Applies the ten shared watch-site privacy rules (CHG-TW-031) with business and trading names staying
+Applies the ten shared watch-site privacy rules (shared privacy rules) with business and trading names staying
 public (16 Dec 2026 settlement) while personal-looking names, sole traders and held rows remain masked.
 Never publishes, pushes or changes indexing.
 """
@@ -31,19 +31,19 @@ class LiveConfigError(RuntimeError):
 
 
 class DeltaFetchFailed(RuntimeError):
-    """Raised when the live eTenders delta fetch failed or staged delta artifacts are missing (CHG-TW-034)."""
+    """Raised when the live eTenders delta fetch failed or staged delta artifacts are missing (national eTenders reliability improvements)."""
 
 
 def load_live_config(path: Path = CONFIG) -> dict:
     cfg = json.loads(path.read_text(encoding="utf-8"))
     if cfg.get("env") != "DEV":
-        raise LiveConfigError("CHG-TW-032 config must name env DEV")
+        raise LiveConfigError("national live eTenders feed config must name env DEV")
     if cfg.get("publish_enabled") is not False:
-        raise LiveConfigError("CHG-TW-032 config must keep publish_enabled false")
+        raise LiveConfigError("national live eTenders feed config must keep publish_enabled false")
     if cfg.get("push_log") is not False:
-        raise LiveConfigError("CHG-TW-032 config must keep push_log false")
+        raise LiveConfigError("national live eTenders feed config must keep push_log false")
     if cfg.get("indexing") != "off":
-        raise LiveConfigError("CHG-TW-032 config must keep indexing off")
+        raise LiveConfigError("national live eTenders feed config must keep indexing off")
     return cfg
 
 
@@ -144,7 +144,7 @@ def validate_delta_state(
     *,
     require_complete: bool = False,
 ) -> dict:
-    """CHG-TW-034: fail closed if the delta fetch failed, is missing, or staged rows are absent."""
+    """National eTenders reliability improvements: fail closed if the delta fetch failed, is missing, or staged rows are absent."""
     if not isinstance(delta_summary, Mapping):
         raise DeltaFetchFailed("delta fetch summary missing; fail closed")
     outcome = delta_summary.get("outcome")

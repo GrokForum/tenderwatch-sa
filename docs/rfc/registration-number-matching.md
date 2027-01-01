@@ -76,7 +76,7 @@ So part 1, on its own, adds nothing today. It stays worth a cheap periodic check
 
 ### 4.3 Ranking (value per minute of the owner's time)
 
-Score each eligible entity and take the highest first. The counts below are reproduced by `scripts/count_chg_tw_004_lookup_pool.py` (counts only; its output is committed as `scripts/count_chg_tw_004_lookup_pool.out.json`).
+Score each eligible entity and take the highest first. The counts below are reproduced by `scripts/count_lookup_pool.py` (counts only; its output is committed as `scripts/count_lookup_pool.out.json`).
 
 | Factor | Points | Why |
 |---|---|---|
@@ -264,7 +264,7 @@ Revision 7 (records only) changes `docs/rfc/registration-number-matching.md` and
 
 * **City option (i), decided on 17 Nov 2026 at 20:07 SAST, received through an intermediary.** City of Cape Town data is **link-only**: the public output cites City URLs with the acknowledgement the City's terms require and carries no City-derived facts. Published facts come only from eTenders (CC BY 4.0). The author reads this as still allowing City registers to be read locally in DEV to find links and conflicts (awaiting confirmation, §13 Q10). **Superseded** by the owner's answer to Q10/Q11 (17 Nov 2026 21:51 SAST, reported; §13.2).
 * **Two letters**, one to the City of Cape Town (permission to reuse its award registers) and one to CIPC Legal Services (reuse of information seen on its site), are drafted for the owner to send himself. They are not part of this repository. **Outcome: pending.**
-* **Knock-on of option (i)** (as measured under link-only; recomputed in §13.5) (verified by `scripts/count_chg_tw_004_lookup_pool.py`):
+* **Knock-on of option (i)** (as measured under link-only; recomputed in §13.5) (verified by `scripts/count_lookup_pool.py`):
   * 64 of the 66 supplier legal-form classification confirmed legal-form rows take their suffix and legal name from the City register; only 2 take them from eTenders (OCDS).
   * All 59 Reported, Unconfirmed links are City-derived.
   * Of the 45 eligible lookup entities, 44 have a City-derived registered name and 1 an eTenders-derived one.
@@ -334,7 +334,7 @@ General wording on the method page (draft): "An indicator is a pattern in the pu
 
 ### 13.5 Knock-on recomputed (public data is public data; §13.6 B, C and E)
 
-Counts from the same DEV outputs as §13.1 (`data/local/warehouse/awards_classified_chg_tw_002.jsonl`, 291 rows; the `.out.json` counts are unchanged). "Can show" means allowed under the owner's answers, subject to the POPIA gate; nothing is published under this RFC. "Before" is revision 7 as first drafted (`d4e6a239`); "after" applies the §13.6 answers.
+Counts from the same DEV outputs as §13.1 (`data/local/warehouse/awards_classified_suppliers.jsonl`, 291 rows; the `.out.json` counts are unchanged). "Can show" means allowed under the owner's answers, subject to the POPIA gate; nothing is published under this RFC. "Before" is revision 7 as first drafted (`d4e6a239`); "after" applies the §13.6 answers.
 
 | Measure | Under link-only (§13.1) | Revision 7, before §13.6 answers | After §13.6 B–E |
 |---|---|---|---|
@@ -379,9 +379,9 @@ The owner's rule (17 Nov 2026 22:31 SAST, given in the project lead's chat and r
 | Code | `tw/export.py` | `LABEL_BY_LINK` (`name_and_buyer_only`), feeding `supplier_name_fact_label` in the public export |
 | Code | `tw/classification_report.py` | label counts in the classification report |
 | Code | `tw/lookup_pool.py` | entity `link` value (docstring and scoring) |
-| Script and output | `scripts/count_chg_tw_004_lookup_pool.py`, `scripts/count_chg_tw_004_lookup_pool.out.json` | `link` value; keys of `eligible_by_link`, `award_rows_behind_eligible_by_link`, `batch1.by_link` |
-| Tests | `tests/test_classification_chg_tw_002.py`, `tests/test_lookup_pool.py` | expected label values |
-| Data (local, git-ignored) | `data/local/warehouse/awards_classified_chg_tw_002.jsonl`; `data/local/export/chg-tw-002/public_awards.csv` and `.jsonl` | `legal_form_fact_label`, `supplier_name_fact_label` |
+| Script and output | `scripts/count_lookup_pool.py`, `scripts/count_lookup_pool.out.json` | `link` value; keys of `eligible_by_link`, `award_rows_behind_eligible_by_link`, `batch1.by_link` |
+| Tests | `tests/test_supplier_classification_queue.py`, `tests/test_lookup_pool.py` | expected label values |
+| Data (local, git-ignored) | `data/local/warehouse/awards_classified_suppliers.jsonl`; `data/local/export/supplier-classification/public_awards.csv` and `.jsonl` | `legal_form_fact_label`, `supplier_name_fact_label` |
 | Proposed fields (this RFC, not built) | §5, §6, §10 | `registration_year_label`, `age_band_label` |
 | Other docs | `docs/rfc/initial-source-survey.md`, `docs/rfc/supplier-legal-form-classification.md`, `docs/rfc/exact-registered-name-matching.md`, `docs/dev/supplier-classification-report.md`, earlier `STATUS.md` rows | label wording |
 | UI | public site repo (`GrokForum/tenderwatch-site`) | any label text, once built |
@@ -441,7 +441,7 @@ A lookup that returns `not_found` or `several_matches` moves a row from the firs
 
 *Change from revision 8 as first pushed (`f3259ee2`):* the placeholder's upper bound is now 59 (was 54); `Year: not shown (masked row)` is now 27 (was 32); `Year: Unknown` today is now 258 (was 253).
 
-**Follow-up build fields (own CHG and authorisation; nothing built here).** `registration_year_display` (new public text field holding the exact cell text above); `registration_year` and `registration_year_label` stay internal except on Confirmed rows; the mask flag (`popia_hold` / masked display) together with the supplier legal-form classification classification (held company row vs `looks_like_personal_name`) chooses the year cell: held company rows follow the unmasked rules (never a digit), personal-looking rows always get the fixed text; a lookup `result` (`found`, `not_found`, `several_matches`) drives placeholder versus `Year: Unknown`; `tw/export.py` (public row builder and `LABEL_BY_LINK`), `tw/lookups.py` (proposed, §10), the public export `data/local/export/…/public_awards.csv` and `.jsonl` schema, tests (`tests/test_classification_chg_tw_002.py` and new tests: no digit ever appears in a placeholder cell or on any masked row; a held masked row shows `Year: Unknown` before a lookup and on `not_found` or `several_matches`, and the placeholder on `found` with a Reported, Unconfirmed year; a held masked row never shows a Confirmed year; a personal-looking row always shows `Year: not shown (masked row)`; the year-cell counts add up to the row count), and the year column on the public site.
+**Follow-up build fields (own CHG and authorisation; nothing built here).** `registration_year_display` (new public text field holding the exact cell text above); `registration_year` and `registration_year_label` stay internal except on Confirmed rows; the mask flag (`popia_hold` / masked display) together with the supplier legal-form classification classification (held company row vs `looks_like_personal_name`) chooses the year cell: held company rows follow the unmasked rules (never a digit), personal-looking rows always get the fixed text; a lookup `result` (`found`, `not_found`, `several_matches`) drives placeholder versus `Year: Unknown`; `tw/export.py` (public row builder and `LABEL_BY_LINK`), `tw/lookups.py` (proposed, §10), the public export `data/local/export/…/public_awards.csv` and `.jsonl` schema, tests (`tests/test_supplier_classification_queue.py` and new tests: no digit ever appears in a placeholder cell or on any masked row; a held masked row shows `Year: Unknown` before a lookup and on `not_found` or `several_matches`, and the placeholder on `found` with a Reported, Unconfirmed year; a held masked row never shows a Confirmed year; a personal-looking row always shows `Year: not shown (masked row)`; the year-cell counts add up to the row count), and the year column on the public site.
 
 ## 14. change assessment
 

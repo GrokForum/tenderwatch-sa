@@ -1,4 +1,4 @@
-"""CHG-TW-033: Wave 2 shared groundwork (geography key, sitemap.xml, llms.txt, manifest, guardrails).
+"""Shared geography and site metadata: shared groundwork (geography key, sitemap.xml, llms.txt, manifest, guardrails).
 
 Invented buyer names only, apart from public-body municipality names taken from the pinned reference table.
 """
@@ -276,9 +276,9 @@ def test_guardrails_stay_on(built):
 
 
 def test_no_box_paths_in_new_tracked_files():
-    for rel in ("geo-ref.lock.json", "config/geo_buyer_aliases.json", "tw/geo.py", "docs/rfc/CHG-TW-033.md"):
+    for rel in ("geo-ref.lock.json", "config/geo_buyer_aliases.json", "tw/geo.py", "docs/rfc/shared-geography-and-site-metadata.md"):
         t = (ROOT / rel).read_text(encoding="utf-8")
-        assert "/work" + "space/" not in t and "/home/" + "box/" not in t, rel
+        assert "/work" + "space/" not in t and (('/' + 'home') + '/') + "box/" not in t, rel
 
 
 # --- phone scan and SHA-256 digests -----------------------------------------

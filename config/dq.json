@@ -1,8 +1,8 @@
 {
-  "rfc": "CHG-TW-012",
+  "rfc": "continuous integration checks",
   "dev": {
     "rows": [291, 291],
-    "note": "the City DEV export has exactly 291 rows (CHG-TW-002); a change in the source needs a reviewed change here"
+    "note": "the City DEV export has exactly 291 rows (supplier legal-form classification); a change in the source needs a reviewed change here"
   },
   "fixtures": {
     "dir": "tests/fixtures/synthetic",

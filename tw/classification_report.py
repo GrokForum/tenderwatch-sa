@@ -21,7 +21,7 @@ from tw.supplier_type import QUEUE_REASONS, SUB_TYPES, assert_no_silent_hide, ha
 from tw.warehouse import write_checked_jsonl
 
 SAST = timezone(timedelta(hours=2), name="SAST")
-REPORT_PATH = ROOT / "docs" / "dev" / "CHG-TW-002-classification-report.md"
+REPORT_PATH = ROOT / "docs" / "dev" / "supplier-classification-report.md"
 # Per-name lists are local DEV files only (git-ignored): the repository is to be
 # open-sourced, so no committed file carries a queued or held supplier name
 # (reviewer A, PR #3).

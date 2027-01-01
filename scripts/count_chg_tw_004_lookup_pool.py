@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """CHG-TW-004 lookup-pool counts (counts only; never prints names or ids).
 
-Reproduces the numbers in docs/rfc/CHG-TW-004.md §4.2, §4.3 and §13.1 from
+Reproduces the numbers in docs/rfc/registration-number-matching.md §4.2, §4.3 and §13.1 from
 the local DEV outputs of CHG-TW-001 / CHG-TW-002.
 
 Inputs (read-only)

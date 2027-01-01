@@ -276,7 +276,7 @@ def test_guardrails_stay_on(built):
 
 
 def test_no_box_paths_in_new_tracked_files():
-    for rel in ("geo-ref.lock.json", "config/geo_buyer_aliases.json", "tw/geo.py", "docs/rfc/CHG-TW-033.md"):
+    for rel in ("geo-ref.lock.json", "config/geo_buyer_aliases.json", "tw/geo.py", "docs/rfc/shared-geography-and-site-metadata.md"):
         t = (ROOT / rel).read_text(encoding="utf-8")
         assert "/work" + "space/" not in t and "/home/" + "box/" not in t, rel
 

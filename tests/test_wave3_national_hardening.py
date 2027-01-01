@@ -342,6 +342,6 @@ def test_chunked_fetch_robots_refusal_fails_closed_without_advancing_state(tmp_p
 
 
 def test_no_box_paths_in_wave3_files():
-    for rel in ("docs/rfc/CHG-TW-034.md", "tw/national_live.py", "tw/geo.py", "tw/ocds_delta.py"):
+    for rel in ("docs/rfc/national-etenders-reliability-improvements.md", "tw/national_live.py", "tw/geo.py", "tw/ocds_delta.py"):
         t = (ROOT / rel).read_text(encoding="utf-8")
         assert "/work" + "space/" not in t and "/home/" + "box/" not in t, rel

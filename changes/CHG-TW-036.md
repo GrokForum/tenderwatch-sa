@@ -25,17 +25,11 @@ All existing files remain in the repository. `.github/workflows/ci.yml`, dataset
 
 ## Commit identity and merging
 
-Every new commit, including squash commits, uses `GrokForum <319833888+GrokForum@users.noreply.github.com>` for both author and committer, set per command or per repository.
+Merge method: GitHub squash merge with --match-head-commit at the approved head. Merge `GrokForum/tenderwatch-sa` before `GrokForum/tenderwatch-site`, using a neutral title and body.
 
-GitHub's own merge, including `gh pr merge --squash --match-head-commit`, records GitHub as the committer. After approval of the exact head, merge `GrokForum/tenderwatch-sa` before `GrokForum/tenderwatch-site`, using this procedure in a separate clean checkout:
+All branch commits use `GrokForum <319833888+GrokForum@users.noreply.github.com>` as author and committer, set per command or per repository. The GitHub squash commit also uses GrokForum as its author. The squash commit's committer, "GitHub", is a documented, accepted exception.
 
-1. Read the pull request head and confirm it equals the approved full SHA. Fetch `main` and that head. Confirm that `main` equals the pre-change SHA above; if either differs, stop.
-2. Checkout the current `main` in detached state and run `git merge --squash <approved head>`.
-3. Create the commit with `GIT_AUTHOR_NAME`, `GIT_AUTHOR_EMAIL`, `GIT_COMMITTER_NAME` and `GIT_COMMITTER_EMAIL` set to the identity above, with a neutral title and body.
-4. Confirm that the resulting tree equals the approved head's tree and that its only parent is the current `main`. Confirm both identity fields.
-5. Fast-forward push that squash commit to `https://github.com/GrokForum/tenderwatch-sa.git` without force. A concurrent change to `main` causes a non-fast-forward push to fail. Verify the resulting commit and its identity afterwards.
-
-A direct push can conflict with required status checks or a rule requiring pull requests, because the new squash commit itself has not run the required check. If protection blocks this push, stop without bypassing protection until the merge method or protection setting is resolved.
+Locally created squash commits are not used, and required checks are never bypassed with administrator privileges. If a required check fails, the merge stops until the check passes.
 
 ## Repository protection
 

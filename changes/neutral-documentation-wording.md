@@ -12,7 +12,7 @@ The existing build and publishing tools generate and publish the register site. 
 
 Rewrite public wording in the repository's Markdown documentation, including change and process records and the status history. Replace process discussion with neutral descriptions of the resulting rules and events, replace local filesystem paths with relative paths or neutral descriptions, and use plain descriptions instead of change identifiers. Rename documentation records to descriptive names and update links between documents.
 
-Configuration, data files, code, tests and CI are handled in a separate change based on this one. That later change updates the code and configuration references to the renamed documents, and renames code and configuration files together with the documentation references to them.
+This change also updates the few existing code and test references to renamed documents, so the documentation change works on its own. All other configuration, data files, code, tests and CI are handled in a separate change based on this one. That later change renames code and configuration files together with the documentation references to them.
 
 ## Unchanged
 

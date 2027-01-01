@@ -43,7 +43,7 @@ STAGING = ROOT / "data" / "local" / "site-build"
 SAST = timezone(timedelta(hours=2), "SAST")
 CSV_FIELDS = ["date_sast", "started_sast", "finished_sast", "trigger", "branch", "repo_head", "refresh", "build",
               "gate", "tracked_clean", "publish", "check_live", "check_live_failed", "content_sha256", "result"]
-SITE_KEEP = {"CNAME", "README.md", ".git", "LICENSE", "LICENSE-DATA", "COMMERCIAL.md", "changes", "_config.yml"}
+SITE_KEEP = {"CNAME", "README.md", ".git", "LICENSE", "LICENSE-DATA", "COMMERCIAL.md", "changes", "_config.yml", ".github", "tests"}
 # Publish copies only MANAGED_FILES and must not delete SITE_KEEP paths (especially changes/).
 
 Runner = Callable[..., subprocess.CompletedProcess]
@@ -89,7 +89,7 @@ def load_config(path: Path = CONFIG) -> dict:
     return cfg
 
 
-PUBLISHER_NAME = "TenderWatch publisher"
+PUBLISHER_NAME = "GrokForum"
 PUBLISHER_EMAIL = "319833888+GrokForum@users.noreply.github.com"
 
 
@@ -198,7 +198,9 @@ def commit_log(rec: dict, cfg: dict, run: Runner = subprocess.run, root: Path = 
     wt = ensure_log_worktree(cfg["log_branch"], run, root, worktree)
     write_record(rec, wt / "nightly")
     _git(["add", "-A"], wt, run)
-    _git(["commit", "-q", "-m", f"nightly {rec['date_sast']} {rec['trigger']}: {rec['result']} (CHG-TW-007)"], wt, run)
+    _git(["-c", f"user.name={PUBLISHER_NAME}", "-c", f"user.email={PUBLISHER_EMAIL}",
+          "commit", "-q", f"--author={PUBLISHER_NAME} <{PUBLISHER_EMAIL}>",
+          "-m", f"nightly {rec['date_sast']} {rec['trigger']}: {rec['result']} (CHG-TW-007)"], wt, run)
     if cfg.get("push_log") is True:
         _git(["push", "origin", cfg["log_branch"]], wt, run)
         return "committed and pushed"

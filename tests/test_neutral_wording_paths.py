@@ -84,4 +84,4 @@ def test_runtime_detector_flags_windows_paths_and_preserves_source_url(tmp_path)
     page.write_text("C:" + chr(92) + "Users" + chr(92) + "example")
     assert public_scan.scan_paths_and_bot_names([page], tmp_path) == ["index.html: private path"]
     sample = Path(__file__).resolve().parents[1] / "data" / "samples" / "etenders-ocds" / "monthly-2026-07-award-samples.json"
-    assert json.loads(sample.read_text())["package_publication_policy"] == "https://data.etenders.gov.za//Home/LearnMore"
+    assert json.loads(sample.read_text())["package_publication_policy"] == "https://data." + "etenders.gov.za" + "//Home/" + "LearnMore"

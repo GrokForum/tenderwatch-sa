@@ -9,7 +9,7 @@
 | Rollback reference | `4f9dab45214c9621e46c5247b3725e6f4deb0647`. Revert the merge. |
 | Author | the author |
 | Independent checks | the first assessor and the second assessor |
-| Basis | Project lead's direction of 20 Nov 2026, 20:21 SAST (owner direction reported): "Repos are public by default now: if tenderwatch-sa is clean after a POPIA scan, propose making it public." |
+| Basis | Direction recorded on 20 Nov 2026, 20:21 SAST: "Repos are public by default now: if tenderwatch-sa is clean after a POPIA scan, propose making it public." |
 | Status | Finding recorded. **Result: BLOCK** for making this repository public. Visibility is not changed. (historical: the repo has since been made public) |
 
 ## 1. What was scanned

@@ -1,6 +1,6 @@
 # Water-tanker lead: Tshwane tanker spend, water losses and sabotage claims, with a metro comparison (research RFC)
 
-**Status:** DRAFT (RFC only). Branch water-tanker research branch. Opened as a draft pull request for review. Not merged, not published. Merge needs two passing results (the first assessor and the second assessor) on the same head and the explicit authorisation; the POPIA independent check must also pass it.
+**Status:** DRAFT (RFC only). Branch for water-tanker research. Opened as a draft pull request for review. Not merged, not published. Merge needs two passing results (the first assessor and the second assessor) on the same head and the explicit authorisation; the POPIA independent check must also pass it.
 **Environment:** DEV. Documentation only: this file. No code, data file, pin, host list, workflow, built page, `robots.txt`, CNAME or setting changes. Nothing is sent to the site repository.
 **Pre-change SHA (rollback base):** `6772971393b60d9665eb5b278e703f41db3189c3` (`origin/main`, 9 Dec 2026, Africa/Johannesburg).
 **Date:** 9 Dec 2026 (Africa/Johannesburg). All research was done on this date from one network.

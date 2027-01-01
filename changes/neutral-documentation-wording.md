@@ -22,4 +22,4 @@ The ten shared privacy rules, source links, privacy redactions, data values, dat
 
 Run the full test suite, data-quality and site checks, and a scan of the full committed tree and built site. Compare source links and privacy text before and after. Roll back with a forward revert of this change, after reverting the dependent code change if that has also been applied.
 
-Result: in progress.
+The detailed verification results for the finished branch are recorded in the corresponding pull request.

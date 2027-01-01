@@ -6,7 +6,7 @@ A neutral, sourced public register of South African government tender awards and
 
 ## Current work (DEV only)
 
-The DEV pilot build is on branch initial source survey branch, pushed for review as draft PR #2. Authorisation was given for that build, DEV only. Review branches are pushed under the owner's standing permission to push review branches; merges and publishing need the explicit authorisation on the exact head.
+The DEV pilot build is on branch for initial source survey, pushed for review as draft PR #2. Authorisation was given for that build, DEV only. Review branches are pushed under the owner's standing permission to push review branches; merges and publishing need the explicit authorisation on the exact head.
 
 It was first raised as draft PR #1 at `c75e5ef` on 17 Nov 2026 11:48 SAST. `009ea171` was pushed to that PR on 17 Nov 2026 11:59 SAST. Both of those were review-branch pushes by the project lead.
 

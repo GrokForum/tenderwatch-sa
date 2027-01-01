@@ -87,7 +87,7 @@ No supplier is named as a saboteur, and none may be: no official record names on
 | Tshwane | R47m (2021/22) rising to R441m–R777m (2024/25), then R362m (2025/26) | Disputed / Reported (above) | **32.6%** (lowest, level with Cape Town) | 39.1%, R1.699bn (AGSA 2024/25, SCOPA §5.10) |
 | Johannesburg | About R130m a year over five years (Johannesburg Water's submission to the SAHRC); R130.5m (2024/25) and R93.8m (2025/26 to January) (City); more than R650m over five years (GroundUp). A R263m tanker contract was declared invalid by the High Court in Dec 2025, with an appeal pending (Reported). | Reported | 44.2% | 32.9%, about R2.8bn (2024/25, SCOPA §7.2). SAHRC gives 44.8% and R2.82bn, and DWS gives 47.3% NRW (Mar 2026); the bases differ, so this is **Disputed** |
 | Ekurhuleni | R34.2m (2023/24), R35.1m (2024/25), R20.6m (2025/26 to May) (City); average R32.4m a year (SAHRC) | Reported | 35.8% | 25.4%, R1.27bn (City to SAHRC); DWS gives 29.8% NRW (Mar 2026) |
-| Buffalo City | R48.5m, Jan 2021 to Mar 2024, while 16 of its 18 own tankers were awaiting repair; the AG second assessorised outsourced tankers (News24, 4 Apr 2025: https://x.com/News24/status/1908221909575127374) | Reported | 36.3% | Unknown |
+| Buffalo City | R48.5m, Jan 2021 to Mar 2024, while 16 of its 18 own tankers were awaiting repair; the AG criticised outsourced tankers (News24, 4 Apr 2025: https://x.com/News24/status/1908221909575127374) | Reported | 36.3% | Unknown |
 | Cape Town | **Unknown** | Unknown | 32.7% | Unknown |
 | Nelson Mandela Bay | **Unknown** | Unknown | 45.4% | Unknown |
 | Mangaung | **Unknown** | Unknown | 46.0% | AGSA could not verify the R495.5m of water distribution losses disclosed (SCOPA §3.1) |

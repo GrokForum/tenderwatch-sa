@@ -12,9 +12,10 @@ Add a read-only check for pull requests, assign ownership of repository automati
 ## Files
 
 - `.github/CODEOWNERS`: assigns `/.github/` to `@GrokForum`.
-- `.github/workflows/pr-check.yml`: runs the job `pr-check / build-and-test` on pull requests to `main` and manually. It uses a fresh checkout, rejects environment files, drafts, private evidence and other local-only files, installs hash-pinned dependencies, builds and runs tests. Actions are pinned to commit SHAs, checkout does not persist credentials, permissions are limited to reading contents, the job has a timeout, and a newer run cancels an older run for the same pull request. It never deploys or uploads artifacts.
+- `.github/workflows/pr-check.yml`: runs the job `pr-check / build-and-test` on pull requests to `main` and manually. It uses a fresh checkout, rejects environment files, unpublished drafts, private evidence and other files that must not be committed, installs hash-pinned dependencies, builds and runs tests. Actions are pinned to commit SHAs, checkout does not persist credentials, permissions are limited to reading contents, the job has a timeout, and a newer run cancels an older run for the same pull request. It never deploys or uploads artifacts.
 - `tw/nightly.py`: adds `.github` and `tests` to the files preserved during publishing. Publication and run-log commits use `GrokForum <319833888+GrokForum@users.noreply.github.com>` as author and committer.
-- `tests/test_nightly.py`: tests preservation during dry runs and local publishing tests, refusal when preserved files change, and commit identities.
+- `tests/test_nightly.py`: updates the expected publisher identity.
+- `tests/test_publisher_preservation.py`: tests preservation during dry runs and publishing to an isolated repository, refusal when preserved files change, and commit identities.
 - `tests/test_pr_check.py`: tests the workflow and local-only file checks.
 - `changes/CHG-TW-036.md`: this change record.
 

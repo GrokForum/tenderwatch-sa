@@ -200,7 +200,7 @@ def commit_log(rec: dict, cfg: dict, run: Runner = subprocess.run, root: Path = 
     _git(["add", "-A"], wt, run)
     _git(["-c", f"user.name={PUBLISHER_NAME}", "-c", f"user.email={PUBLISHER_EMAIL}",
           "commit", "-q", f"--author={PUBLISHER_NAME} <{PUBLISHER_EMAIL}>",
-          "-m", f"nightly {rec['date_sast']} {rec['trigger']}: {rec['result']} (CHG-TW-007)"], wt, run)
+          "-m", f"nightly {rec['date_sast']} {rec['trigger']}: {rec['result']} (run log)"], wt, run)
     if cfg.get("push_log") is True:
         _git(["push", "origin", cfg["log_branch"]], wt, run)
         return "committed and pushed"

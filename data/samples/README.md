@@ -1,6 +1,6 @@
 # data/samples
 
-Sanitized extracts from the 17 Nov 2026 source survey. Each file records its source URL and fetch date. These are evidence for `SOURCES.md` and `docs/rfc/CHG-TW-001.md`, not a warehouse.
+Sanitized extracts from the 17 Nov 2026 source survey. Each file records its source URL and fetch date. These are evidence for `SOURCES.md` and `docs/rfc/initial-source-survey.md`, not a warehouse.
 
 | Path | What | Fetched |
 |---|---|---|
@@ -11,4 +11,4 @@ Sanitized extracts from the 17 Nov 2026 source survey. Each file records its sou
 
 No director IDs, addresses or contacts are stored. Contact and address keys from OCDS were dropped. Sole-trader personal names were not copied from City registers.
 
-CHG-TW-002 (reviewer A, PR #3): supplier names that are in the two-person check queue or under a POPIA hold are replaced in these samples by `[withheld: in the CHG-TW-002 two-person check queue]`. The OCID still locates the source record.
+Supplier legal-form classification (the first assessor, PR #3): supplier names that are in the two-person check queue or under a POPIA hold are replaced in these samples by `[withheld: in the two-person supplier check queue]`. The OCID still locates the source record.

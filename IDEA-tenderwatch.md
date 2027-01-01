@@ -1,5 +1,5 @@
 # IDEA: TenderWatch bot (parked, not an RFC yet)
-Filed: 2026-11-16 18:50 SAST, owner's request. Status: PARKED. No build, no GO.
+Filed: 2026-11-16 18:50 SAST, owner's request. Status: PARKED. No build, no authorisation.
 
 ## Concept
 SA government publishes/mails available tenders (e.g. 10k plastic cups for Dept of Correctional Services).
@@ -8,7 +8,7 @@ A bot could match tender awards to company registration dates and flag very youn
 
 ## Why parked
 - CIPC company lookups need a CIPC login; manual lookups are zero-sum effort right now.
-- No GO for any login (standing law: no login without a named GO).
+- No authorisation for any login (standing law: no login without an explicit authorisation).
 
 ## Revisit if
 - A free/bulk source of company registration dates appears (open data, API, third-party dataset).

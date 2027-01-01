@@ -1,7 +1,7 @@
 # Site-wide data-refresh health line
 
-**Status:** DRAFT (branch data-refresh health line branch; merge and deploy gated)
-**Environment:** DEV — public repository, branch data-refresh health line branch, cut from `origin/main` at `9bbd8a05453beeed7b3250fda5b26c24bf18d228`. Does not point at a production host, database, mailbox or DNS. Merging and any later publish stay gated until an explicit authorisation on a reviewed head.
+**Status:** DRAFT (branch for data-refresh health line; merge and deploy gated)
+**Environment:** DEV — public repository, branch for data-refresh health line, cut from `origin/main` at `9bbd8a05453beeed7b3250fda5b26c24bf18d228`. Does not point at a production host, database, mailbox or DNS. Merging and any later publish stay gated until an explicit authorisation on a reviewed head.
 **Pre-change SHA:** `9bbd8a05453beeed7b3250fda5b26c24bf18d228`.
 **Date:** 5 Dec 2026 (Africa/Johannesburg)
 **Owner ask:** a visible "last updated" health line so readers can see when the site's data last refreshed, and so stale data is obvious when the expected cadence is missed. The time must come from the build or the data, not the deploy clock, in SAST. Indexing stays off. No new trackers.

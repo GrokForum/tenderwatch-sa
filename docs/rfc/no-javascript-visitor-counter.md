@@ -1,7 +1,7 @@
 # GoatCounter no-JS traffic pixel and official no-JS SVG badge (DEV)
 
 **Status:** DRAFT — not implemented, not reviewed, not merged, not deployed.
-**Environment:** DEV — branch no-JavaScript visitor counter branch. This RFC is for later DEV work. Placing the pixel or the visible counter on the live site (tenderwatch.grokforum.site) is PROD and will need change-control board plus an explicit authorisation later. This RFC does not write a change-control board and does not ask the owner for an authorisation.
+**Environment:** DEV — branch for no-JavaScript visitor counter. This RFC is for later DEV work. Placing the pixel or the visible counter on the live site (tenderwatch.grokforum.site) is PROD and will need change-control board plus an explicit authorisation later. This RFC does not write a change-control board and does not ask the owner for an authorisation.
 **Pre-change SHA (rollback base):** `c060fcd87a4af2da3d6845a00c9f3d9a371cb891` (`main` of GrokForum/tenderwatch-sa as of 2 Dec 2026, Africa/Johannesburg; licence: PolyForm Noncommercial (code) + CC BY-NC-SA (data/text)).
 **Publish-target SHA (GrokForum/tenderwatch-site `main`, unchanged by this RFC):** `f9b97b2efa41e728aafe1b09d0ff2d50d82e9445` (publish of watch-network footer link/corrections notice E&OE notice and Watch back-link from tenderwatch-sa `c060fcd8`).
 **Date:** 24 Nov 2026 (Africa/Johannesburg); refreshed 29 Nov 2026, again later that day, 30 Nov 2026, and 2 Dec 2026.

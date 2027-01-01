@@ -1,6 +1,6 @@
 # Weekly health-line cadence (Friday, 8-day amber)
 
-**Status:** DRAFT (branch weekly health-line cadence branch; merge and deploy gated)
+**Status:** DRAFT (branch for weekly health-line cadence; merge and deploy gated)
 **Environment:** DEV. Merge and deploy stay gated.
 **Pre-change SHA:** `fab124cf32bae6caf44c827e0c534c9bf4cd5a7d`.
 **Date:** 6 Dec 2026 (Africa/Johannesburg)

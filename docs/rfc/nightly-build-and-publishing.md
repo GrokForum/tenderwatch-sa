@@ -35,7 +35,7 @@ A nightly job that rebuilds the DRAFT register, gates it with every public-file 
 
 * Pages settings, the custom domain and HTTPS: not touched (audit B1 waits for the explicit authorisation).
 * The public site is not changed by this record. With the committed config the nightly cannot copy, commit or push anything to the site (§5).
-* The DEV pipeline code is unchanged. The nightly calls the supplier legal-form classification classification with its run report redirected to `data/local/nightly/`, so `docs/dev/` and every other tracked file stay unchanged (checked every night, step 4).
+* The DEV pipeline code is unchanged. The nightly calls the supplier legal-form classification with its run report redirected to `data/local/nightly/`, so `docs/dev/` and every other tracked file stay unchanged (checked every night, step 4).
 * The OCDS input stays the pinned file of 19 Oct 2026. Fetching newer eTenders data is a later change; until then the nightly rebuild is byte-identical night to night, which is itself checked (the live site must serve tonight's `content_sha256`).
 
 ## 4. The nightly
@@ -43,7 +43,7 @@ A nightly job that rebuilds the DRAFT register, gates it with every public-file 
 ### 4.1 Steps (each recorded)
 
 1. **preflight**: repository head and branch; tracked files clean.
-2. **refresh**: re-run the supplier legal-form classification classification from the pinned DEV inputs (local files only, no network).
+2. **refresh**: re-run the supplier legal-form classification from the pinned DEV inputs (local files only, no network).
 3. **build and gate**: draft register site build into `data/local/site-build/`, then the 198- and 718-name scans, the PII scan, the path and bot-name scan and the wording grep; the gate passes only with 0 findings and all rows accounted for.
 4. **tracked**: no tracked file changed during the run.
 5. **publish**: see §5. With the committed config this is always `dry-run (publish not enabled)`.
@@ -103,7 +103,7 @@ Tests pin all four: with `publish_enabled` false and `--publish` given, no git c
 
 ## 9. When the streak can start
 
-The first green night needs all of: the HTTPS fix (explicit authorisation, audit B1), the draft register site site on `main` of the site repository (explicit authorisation on its exact head), this change merged, and the routine created. Day 14 is 13 days after the first green night; the earliest is 3 Dec 2026 only if everything is live and green from 20 Nov.
+The first green night needs all of: the HTTPS fix (explicit authorisation, audit B1), the draft register site on `main` of the site repository (explicit authorisation on its exact head), this change merged, and the routine created. Day 14 is 13 days after the first green night; the earliest is 3 Dec 2026 only if everything is live and green from 20 Nov.
 
 ## 10. Seen, not touched
 

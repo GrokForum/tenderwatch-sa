@@ -7,7 +7,7 @@ Steps (each one is recorded):
                  and classify their award rows under data/local/. Never publishes; a failed or incomplete fetch is
                  recorded: a fetch gap is AMBER in the night record; a robots refusal, a crash, an HTTP 4xx or zero
                  pages read is FAIL. The build still runs on the inputs held, and the fetch date never moves the stamp.
-  2. refresh     re-run the supplier legal-form classification classification from the pinned DEV inputs (local files only)
+  2. refresh     re-run the supplier legal-form classification from the pinned DEV inputs (local files only)
   3. build       build the DRAFT site into data/local/site-build/ and run every public-file scan (the gate)
   4. tracked     no tracked file changed (the run report goes to data/local/nightly/, not docs/dev/)
   5. publish     only if config/nightly.json has "publish_enabled": true AND the run was given --publish AND the

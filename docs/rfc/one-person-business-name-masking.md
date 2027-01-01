@@ -57,7 +57,7 @@ Revert the merge of this change on `main` (`git revert -m 1 <merge>`). The publi
 
   Implementer note (not part of a recorded decision): a reason per entry.
 
-* Q-010-2: The 7 single-word names listed for review stay shown unless the owner adds holds for any of them (the local privacy holds holds file).
+* Q-010-2: The 7 single-word names listed for review stay shown unless the owner adds holds for any of them (the local privacy holds file).
 
   **Decided:** keep the 7 single-word trading names shown.
 

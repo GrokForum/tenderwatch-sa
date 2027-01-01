@@ -17,4 +17,6 @@ Source links, including the public tender-source URL containing a double slash, 
 
 Run the full tests, data-quality gate, site build and checks, and scan the committed tree and built site. Compare generated site data with the previous version. Roll back with a forward revert of this change before reverting the preceding documentation change.
 
-Result: in progress.
+The detector and test values are constructed when the code runs. No allowlist entries are added.
+
+The detailed verification results for the finished branch are recorded in the corresponding pull request.

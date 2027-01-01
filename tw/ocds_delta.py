@@ -65,9 +65,9 @@ def load_config(path: Path = CONFIG) -> dict:
     for key in ("api_url", "robots_url"):
         parts = urlsplit(cfg[key])
         if parts.scheme != "https":
-            raise RuntimeError("incremental eTenders fetch fetch URLs must be https")
+            raise RuntimeError("Incremental eTenders fetch URLs must be https")
         if parts.username or parts.password or "@" in parts.netloc:
-            raise RuntimeError("incremental eTenders fetch fetch URLs must not carry user information")
+            raise RuntimeError("Incremental eTenders fetch URLs must not carry user information")
     if urlsplit(cfg["robots_url"]).hostname != urlsplit(cfg["api_url"]).hostname:
         raise RuntimeError("incremental eTenders fetch robots.txt must be on the API host")
     if int(cfg["page_size"]) > 100:

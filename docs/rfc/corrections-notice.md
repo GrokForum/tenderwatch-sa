@@ -18,7 +18,7 @@ Add a short, visible E&OE / corrections notice to every built HTML page, pointin
 
 ## 2. What changes (exact files)
 
-* `tw/site.py` function `page()`: after the existing footer paragraphs (including the watch-network footer link Watch-network link), append one paragraph: `E&OE. Findings are subject to the source data. Our methodology is published. Report errors to privacy@grokforum.site; confirmed errors will be retracted.` "Our methodology is published" is a plain `<a href="/method/">` link to the existing Sources and method page (`method/index.html`). That is the same root-relative form already used in the site nav and footer, so it works from every page depth. The role address is a `mailto:` link using the existing `ROLE_EMAIL` constant (`privacy@grokforum.site`). The ampersand in E&OE is written as `&amp;` in the HTML. Register, method, registration-numbers, privacy and 404 already go through `page()`.
+* `tw/site.py` function `page()`: after the existing footer paragraphs (including the Watch-network link), append one paragraph: `E&OE. Findings are subject to the source data. Our methodology is published. Report errors to privacy@grokforum.site; confirmed errors will be retracted.` "Our methodology is published" is a plain `<a href="/method/">` link to the existing Sources and method page (`method/index.html`). That is the same root-relative form already used in the site nav and footer, so it works from every page depth. The role address is a `mailto:` link using the existing `ROLE_EMAIL` constant (`privacy@grokforum.site`). The ampersand in E&OE is written as `&amp;` in the HTML. Register, method, registration-numbers, privacy and 404 already go through `page()`.
 * `tests/test_site_build.py` `test_every_page_has_draft_noindex_privacy_csp`: every built `*.html` page must contain the notice text, `href="/method/">Our methodology is published</a>`, and `mailto:privacy@grokforum.site`. Existing assertions for the Watch-network back-link, `noindex, nofollow`, the DRAFT banner, CSP, the privacy link and `robots.txt` `Disallow: /` stay.
 * This RFC. `STATUS.md` is not edited (feature PRs do not add STATUS rows; that is a later docs PR).
 
@@ -26,7 +26,7 @@ Add a short, visible E&OE / corrections notice to every built HTML page, pointin
 
 * `publish_enabled` and `push_log` stay false; `GrokForum/tenderwatch-site` is not touched; `CNAME` is not touched; `robots.txt` remains `User-agent: *` / `Disallow: /`.
 * Every HTML page remains DRAFT with `<meta name="robots" content="noindex, nofollow">`.
-* Existing footer sentences, the watch-network footer link Watch-network link, nav, privacy contact, CSP, referrer policy, and the absence of third-party scripts or trackers.
+* Existing footer sentences, the Watch-network link, nav, privacy contact, CSP, referrer policy, and the absence of third-party scripts or trackers.
 * The Sources and method page itself is not rewritten; this change only links to it.
 * Forward-only history after this branch is published: no rebase, no force push. Watch-network footer link is open as draft PR #27; its reviewed feature commit `916f8ae6a159b39b537e941161b3736b5fda0110` was not amended. A later forward docs commit `aba0f3f9f4503afdb5cdae9b6ce0f9ddc5603b36` records that PR. This change does not rewrite 018.
 

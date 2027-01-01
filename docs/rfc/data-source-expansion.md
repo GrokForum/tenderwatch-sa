@@ -97,7 +97,7 @@ Ingest posture: **corroboration, not an award ingest**. No AGSA collector is add
 * City of Cape Town register facts **may be published**, each **cited to the City document** it comes from, with links to those documents in the public output.
 * The public site stays labelled **DRAFT**.
 * City award-register PDFs may be read locally in DEV (robots allow `/`; one request at a time) and are **never committed**.
-* For the record: the City's website terms still restrict redistribution without express written permission; the it was decided to publish anyway; the permission letter to the City remains drafted for the owner to send. Nothing is published under this RFC.
+* For the record: the City's website terms still restrict redistribution without express written permission; it was decided to publish anyway; the permission letter to the City remains drafted for the owner to send. Nothing is published under this RFC.
 
 The City remains the second source for Cape Town rows (supplier legal-form classification export). National staging **excludes** "City of Cape Town" so those rows are not double-ingested from eTenders alone (`config/national.json`).
 
@@ -137,7 +137,7 @@ A later review may ask the awaiting confirmation, once terms are read, the inges
 
 * `STATUS.md`, `SOURCES.md`, `docs/LATER.md`, `config/`, `tw/`, tests, samples, the nightly, and `publish_enabled`.
 * `GrokForum/tenderwatch-site`.
-* Registration-number explainer explainer page copy and tests.
+* Registration-number explainer page copy and tests.
 * No-JavaScript visitor counter, watch-network footer link and corrections notice, already on `main`.
 * PublicFunds SA and PoliticianWatch SA repositories (read for conventions only; not edited).
 * Any login, paywalled source, certificate pin, or live fetch of municipal award-file corpora.
